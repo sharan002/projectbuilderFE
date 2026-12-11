@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
+import ChangesModal from './ChangesModal'
 import ChatPanel from './ChatPanel'
 import CodeEditor from './CodeEditor'
 import DetailsModal from './DetailsModal'
@@ -7,7 +8,8 @@ import FileTree from './FileTree'
 import VersionsMenu from './VersionsMenu'
 import { STATUS_LABEL } from './Sidebar'
 
-export default function ProjectView({ projectId, onChanged, onDeleted }) {
+export default function ProjectView({ projectId, config, onChanged, onDeleted }) {
+  const [changesVersion, setChangesVersion] = useState(null)
   const [project, setProject] = useState(null)
   const [files, setFiles] = useState([])
   const [messages, setMessages] = useState([])
@@ -85,15 +87,24 @@ export default function ProjectView({ projectId, onChanged, onDeleted }) {
 
   const busy = !!project.active_run_id
 
-  const startRun = async (instruction, kind) => {
+  const startRun = async (instruction, kind, options = {}) => {
     setChanged(new Set())
-    await api.startRun(projectId, instruction, kind)
+    await api.startRun(projectId, instruction, kind, options)
     await loadAll()
     onChanged()
   }
 
-  const send = (text) => startRun(text, project.current_version ? 'edit' : 'build')
-  const retry = (run) => startRun(run.instruction || '', run.kind)
+  const runOptions = (run) => ({ model: run.model, effort: run.effort, web: !!run.web, mcp: !!run.mcp })
+
+  /** From the chat box. The AI decides whether the message needs a change or a reply. */
+  const start = async (text, options, files = []) => {
+    const attachment_ids = []
+    for (const f of files) attachment_ids.push((await api.uploadAttachment(projectId, f, 'message')).id)
+    await startRun(text, 'chat', { ...options, attachment_ids })
+  }
+
+  const retry = (run) =>
+    startRun(run.instruction || '', run.kind, { ...runOptions(run), approved_plan: run.approved_plan || '' })
   const cancel = () => api.cancelRun(project.active_run_id).catch(() => {})
 
   const remove = async () => {
@@ -140,7 +151,13 @@ export default function ProjectView({ projectId, onChanged, onDeleted }) {
               Save as version
             </button>
           )}
-          <VersionsMenu projectId={projectId} refreshKey={project.current_version} disabled={busy} onRestored={loadAll} />
+          <VersionsMenu
+            projectId={projectId}
+            refreshKey={project.current_version}
+            disabled={busy}
+            onRestored={loadAll}
+            onViewChanges={setChangesVersion}
+          />
           <button className="btn" onClick={() => setShowDetails(true)}>
             Details
           </button>
@@ -160,12 +177,14 @@ export default function ProjectView({ projectId, onChanged, onDeleted }) {
       <div className="workspace">
         <ChatPanel
           project={project}
+          config={config}
           messages={messages}
           runsById={runsById}
           activeRunId={project.active_run_id}
-          onSend={send}
+          onStart={start}
           onCancel={cancel}
           onRetry={retry}
+          onViewChanges={setChangesVersion}
           onLiveEvent={onLiveEvent}
         />
         <FileTree
@@ -188,6 +207,10 @@ export default function ProjectView({ projectId, onChanged, onDeleted }) {
           }}
         />
       </div>
+
+      {changesVersion && (
+        <ChangesModal projectId={projectId} version={changesVersion} onClose={() => setChangesVersion(null)} />
+      )}
 
       {showDetails && (
         <DetailsModal

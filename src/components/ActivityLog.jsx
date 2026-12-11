@@ -9,8 +9,13 @@ const TOOL_ICON = {
   read_file: '◉',
   delete_file: '✕',
   list_files: '☰',
+  search_files: '⌕',
+  update_todos: '☑',
   check_project: '✓',
   finish: '⚑',
+  web_search: '🌐',
+  web_fetch: '🌐',
+  mcp: '🔌',
 }
 
 function toolLabel(ev) {
@@ -21,7 +26,18 @@ function toolLabel(ev) {
     case 'edit_file':
       return `Edited ${d.path || ''}`
     case 'read_file':
-      return `Read ${d.path || ''}`
+      if (d.detail === 'cached') return `Read ${d.path || ''} (already in context, not re-sent)`
+      return d.detail === 'range' ? `Read part of ${d.path || ''}` : `Read ${d.path || ''}`
+    case 'search_files':
+      return `Searched for "${d.detail || ''}"`
+    case 'update_todos':
+      return `Updated task list (${d.detail || ''})`
+    case 'web_search':
+      return `Web search: ${d.detail || ''}`
+    case 'web_fetch':
+      return `Fetched ${d.detail || 'page'}`
+    case 'mcp':
+      return `Connector: ${d.detail || ''}`
     case 'delete_file':
       return `Deleted ${d.path || ''}`
     case 'list_files':
@@ -42,7 +58,7 @@ function merge(events) {
     const prev = out[out.length - 1]
     if ((ev.kind === 'text' || ev.kind === 'thinking') && prev && prev.kind === ev.kind) {
       prev.data = { text: prev.data.text + ev.data.text }
-    } else if (ev.kind !== 'usage' && ev.kind !== 'file') {
+    } else if (ev.kind !== 'usage' && ev.kind !== 'file' && ev.kind !== 'todos') {
       out.push({ ...ev, data: { ...ev.data } })
     }
   }
@@ -88,6 +104,9 @@ export default function ActivityLog({ runId, live, onEvent, defaultOpen }) {
   const merged = merge(events)
   const last = merged[merged.length - 1]
   const filesTouched = new Set(events.filter((e) => e.kind === 'file').map((e) => e.data.path)).size
+  const todos = [...events].reverse().find((e) => e.kind === 'todos')?.data.todos
+  const totalIn = usage ? usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens : 0
+  const hitRate = totalIn ? Math.round((100 * usage.cache_read_input_tokens) / totalIn) : 0
 
   return (
     <div className={`activity ${live && !finished ? 'live' : ''}`}>
@@ -95,13 +114,25 @@ export default function ActivityLog({ runId, live, onEvent, defaultOpen }) {
         <button className="link small" onClick={() => setOpen(false)}>
           ▾ AI activity
         </button>
-        <span className="muted small">
+        <span className="muted small" title="Input tokens include cached reads, which cost far less than fresh input.">
           {filesTouched ? `${filesTouched} files changed` : ''}
           {usage
-            ? ` · ${(usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens).toLocaleString()} in / ${usage.output_tokens.toLocaleString()} out tokens · turn ${usage.turn}`
+            ? ` · ${totalIn.toLocaleString()} in (${hitRate}% from cache) / ${usage.output_tokens.toLocaleString()} out · turn ${usage.turn}`
             : ''}
+          {usage?.reads_saved ? ` · ${usage.reads_saved} re-reads avoided` : ''}
+          {usage?.cost_usd != null ? ` · ≈ $${usage.cost_usd.toFixed(2)}` : ''}
         </span>
       </div>
+      {todos?.length > 0 && (
+        <div className="todos">
+          {todos.map((t, i) => (
+            <div key={i} className={`todo ${t.status}`}>
+              <span className="todo-box">{t.status === 'completed' ? '✔' : t.status === 'in_progress' ? '▸' : '○'}</span>
+              {t.content}
+            </div>
+          ))}
+        </div>
+      )}
       <div className="activity-body">
         {merged.map((ev) => {
           const d = ev.data
@@ -150,7 +181,11 @@ export default function ActivityLog({ runId, live, onEvent, defaultOpen }) {
           if (ev.kind === 'done')
             return (
               <div key={ev.seq} className={`ev-line done ${d.status}`}>
-                {d.status === 'succeeded' ? `✔ Completed — version ${d.version}` : `■ ${d.status}: ${d.error || ''}`}
+                {d.status === 'succeeded'
+                  ? d.version
+                    ? `✔ Completed — version ${d.version}`
+                    : '✔ Replied (no files changed)'
+                  : `■ ${d.status}: ${d.error || ''}`}
               </div>
             )
           return null

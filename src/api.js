@@ -29,15 +29,55 @@ export const api = {
   deleteFile: (id, path) => request('DELETE', `/projects/${id}/file?path=${encodeURIComponent(path)}`),
   messages: (id) => request('GET', `/projects/${id}/messages`),
   runs: (id) => request('GET', `/projects/${id}/runs`),
-  startRun: (id, instruction, kind = 'edit') => request('POST', `/projects/${id}/runs`, { instruction, kind }),
+  /** kind: chat (the AI decides: change or reply) | build | edit | plan | ask. options: { model, effort, web, mcp, approved_plan, attachment_ids } */
+  startRun: (id, instruction, kind = 'edit', options = {}) =>
+    request('POST', `/projects/${id}/runs`, { instruction, kind, ...options }),
   cancelRun: (runId) => request('POST', `/runs/${runId}/cancel`),
   versions: (id) => request('GET', `/projects/${id}/versions`),
   saveVersion: (id) => request('POST', `/projects/${id}/versions`),
   restoreVersion: (id, v) => request('POST', `/projects/${id}/versions/${v}/restore`),
+  versionChanges: (id, v, against) =>
+    request('GET', `/projects/${id}/versions/${v}/changes${against != null ? `?against=${against}` : ''}`),
+  versionDiff: (id, v, path, against) =>
+    request(
+      'GET',
+      `/projects/${id}/versions/${v}/diff?path=${encodeURIComponent(path)}${against != null ? `&against=${against}` : ''}`,
+    ),
+  attachments: (id, scope = 'project') => request('GET', `/projects/${id}/attachments?scope=${scope}`),
+  uploadAttachment: async (id, file, scope = 'message') => {
+    const data_base64 = await fileToBase64(file)
+    return request('POST', `/projects/${id}/attachments`, {
+      name: file.name,
+      media_type: file.type || guessType(file.name),
+      data_base64,
+      scope,
+    })
+  },
+  deleteAttachment: (aid) => request('DELETE', `/attachments/${aid}`),
+  attachmentUrl: (aid) => `${BASE}/attachments/${aid}`,
   downloadUrl: (id) => `${BASE}/projects/${id}/download`,
   versionDownloadUrl: (id, v) => `${BASE}/projects/${id}/versions/${v}/download`,
   eventsUrl: (runId, after = 0) => `${BASE}/runs/${runId}/events?after=${after}`,
 }
+
+function guessType(name) {
+  const ext = name.split('.').pop().toLowerCase()
+  return (
+    { md: 'text/markdown', csv: 'text/csv', json: 'application/json', pdf: 'application/pdf', txt: 'text/plain' }[ext] ||
+    'text/plain'
+  )
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(',', 2)[1] || '')
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}`))
+    reader.readAsDataURL(file)
+  })
+}
+
+export const ATTACH_ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,application/pdf,.txt,.md,.csv,.json'
 
 /** Subscribe to a run's activity stream. Returns an unsubscribe function. */
 export function subscribeRun(runId, onEvent, onEnd) {

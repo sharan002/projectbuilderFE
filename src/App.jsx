@@ -56,6 +56,7 @@ export default function App() {
           <ProjectView
             key={selectedId}
             projectId={selectedId}
+            config={config}
             onChanged={refreshProjects}
             onDeleted={() => {
               select(null)

@@ -9,7 +9,7 @@ const LANG = {
   kt: 'kotlin', conf: 'ini', ini: 'ini', toml: 'ini', env: 'ini',
 }
 
-function languageFor(path) {
+export function languageFor(path) {
   const name = path.split('/').pop().toLowerCase()
   if (name === 'dockerfile' || name.endsWith('.dockerfile')) return 'dockerfile'
   return LANG[name.split('.').pop()] || 'plaintext'

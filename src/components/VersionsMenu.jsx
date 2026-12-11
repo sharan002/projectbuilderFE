@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 
-export default function VersionsMenu({ projectId, refreshKey, disabled, onRestored }) {
+export default function VersionsMenu({ projectId, refreshKey, disabled, onRestored, onViewChanges }) {
   const [open, setOpen] = useState(false)
   const [versions, setVersions] = useState([])
   const ref = useRef(null)
@@ -48,6 +48,17 @@ export default function VersionsMenu({ projectId, refreshKey, disabled, onRestor
                 <a className="link small" href={api.versionDownloadUrl(projectId, v.version)}>
                   ZIP
                 </a>
+                {v.version > 1 && (
+                  <button
+                    className="link small"
+                    onClick={() => {
+                      setOpen(false)
+                      onViewChanges?.(v.version)
+                    }}
+                  >
+                    Changes
+                  </button>
+                )}
                 <button className="link small" disabled={disabled} onClick={() => restore(v.version)}>
                   Restore
                 </button>

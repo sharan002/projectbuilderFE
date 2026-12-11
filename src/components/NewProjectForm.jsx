@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../api'
+import AttachmentPicker from './AttachmentPicker'
+import RunOptions, { defaultOptions } from './RunOptions'
 
 const STACKS = [
   'React + FastAPI + MongoDB',
@@ -12,116 +14,139 @@ const STACKS = [
   'Python ML (scikit-learn) + Streamlit',
 ]
 
-const EXAMPLE = {
-  title: 'Smart Library Management System',
-  description:
-    'A web app for a college library. Admins manage books (add/edit/delete, categories, copies) and members. ' +
-    'Students can register/login, search and filter books, reserve and borrow books, and see due dates. ' +
-    'Automatic fine calculation for late returns. Dashboard with charts of most borrowed books and overdue items. ' +
-    'Role-based access for admin and student.',
-}
+const EXAMPLE =
+  'Build a Smart Library Management System for a college library. Admins manage books (add/edit/delete, ' +
+  'categories, copies) and members. Students can register and log in, search and filter books, reserve and ' +
+  'borrow books, and see due dates. Calculate fines automatically for late returns. Add a dashboard with charts ' +
+  'of the most borrowed books and overdue items. Admin and student roles.'
 
 export default function NewProjectForm({ onCreated, config }) {
-  const [form, setForm] = useState({
-    title: '',
-    description: '',
-    tech_stack: STACKS[0],
-    extra_requirements: '',
-    student_name: '',
-  })
+  const [prompt, setPrompt] = useState('')
+  const [details, setDetails] = useState({ title: '', student_name: '', tech_stack: '' })
+  const [files, setFiles] = useState([])
+  const [options, setOptions] = useState(defaultOptions(config, 'build'))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const set = (k) => (e) => setDetails({ ...details, [k]: e.target.value })
+
+  useEffect(() => {
+    if (config) setOptions(defaultOptions(config, 'build'))
+  }, [config])
 
   const submit = async (e) => {
     e.preventDefault()
     setBusy(true)
     setError('')
+    let project
     try {
-      const { project } = await api.createProject({ ...form, start_build: true })
-      onCreated(project)
+      ;({ project } = await api.createProject({ ...details, description: prompt.trim(), start_build: false }))
     } catch (err) {
       setError(err.message)
+      setBusy(false)
+      return
+    }
+    try {
+      for (const f of files) await api.uploadAttachment(project.id, f, 'project')
+      await api.startRun(project.id, '', 'build', options)
+    } catch (err) {
+      alert(`The project was created, but it could not start: ${err.message}\nOpen it and send a message to start the build.`)
     } finally {
       setBusy(false)
+      onCreated(project)
     }
   }
 
   return (
     <div className="new-project">
       <form className="card form" onSubmit={submit}>
-        <h1>Build a new project</h1>
+        <h1>What should we build?</h1>
         <p className="muted">
-          Describe the student's project. The AI writes the complete code, Docker setup and README, checks it, and
-          gives you a ZIP the student can run with only Docker installed.
+          Describe the student's project in your own words, or paste a prompt. The AI writes the complete project,
+          checks it, and gives you a ZIP the student can run with only Docker installed.
         </p>
 
-        <div className="row2">
-          <label>
-            Project title
-            <input required minLength={2} value={form.title} onChange={set('title')} placeholder="e.g. Hostel Management System" />
-          </label>
-          <label>
-            Student name <span className="muted small">(optional)</span>
-            <input value={form.student_name} onChange={set('student_name')} placeholder="e.g. Priya S." />
-          </label>
-        </div>
-
         <label>
-          Description
+          Project description or prompt
           <textarea
             required
             minLength={10}
-            rows={7}
-            value={form.description}
-            onChange={set('description')}
-            placeholder="What should the project do? List the modules, user roles and key features…"
+            rows={10}
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            placeholder="e.g. Build a hostel management system for our college. Students apply for rooms, wardens approve them, and admins see reports…"
           />
         </label>
-        <button
-          type="button"
-          className="link small"
-          onClick={() => setForm({ ...form, title: EXAMPLE.title, description: EXAMPLE.description })}
-        >
-          Fill an example
-        </button>
-
-        <label>
-          Tech stack
-          <input list="stacks" value={form.tech_stack} onChange={set('tech_stack')} />
-          <datalist id="stacks">
-            {STACKS.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
-        </label>
-        <div className="chips">
-          {STACKS.map((s) => (
-            <button
-              type="button"
-              key={s}
-              className={`chip ${form.tech_stack === s ? 'on' : ''}`}
-              onClick={() => setForm({ ...form, tech_stack: s })}
-            >
-              {s}
-            </button>
-          ))}
+        <div className="row-between">
+          <button type="button" className="link small" onClick={() => setPrompt(EXAMPLE)}>
+            Fill an example
+          </button>
+          <AttachmentPicker
+            files={files}
+            onChange={setFiles}
+            disabled={busy}
+            maxFiles={config?.max_attachments_per_run || 6}
+            maxMb={config?.max_attachment_mb || 8}
+            label="📎 Attach synopsis / screenshots"
+          />
         </div>
 
-        <label>
-          Extra requirements <span className="muted small">(optional)</span>
-          <textarea
-            rows={3}
-            value={form.extra_requirements}
-            onChange={set('extra_requirements')}
-            placeholder="e.g. Use JWT login, include a PDF report export, blue colour theme, Tamil + English UI…"
-          />
-        </label>
+        <details className="more-details">
+          <summary>More details (optional)</summary>
+          <div className="more-details-body">
+            <div className="row2">
+              <label>
+                Project title
+                <input value={details.title} onChange={set('title')} placeholder="Leave empty and the AI will name it" />
+              </label>
+              <label>
+                Student name
+                <input value={details.student_name} onChange={set('student_name')} placeholder="e.g. Priya S." />
+              </label>
+            </div>
+            <label>
+              Technology
+              <input
+                list="stacks"
+                value={details.tech_stack}
+                onChange={set('tech_stack')}
+                placeholder="Leave empty and the AI will choose (or name it in your prompt)"
+              />
+              <datalist id="stacks">
+                {STACKS.map((s) => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
+            </label>
+            <div className="chips">
+              <button
+                type="button"
+                className={`chip ${details.tech_stack === '' ? 'on' : ''}`}
+                onClick={() => setDetails({ ...details, tech_stack: '' })}
+              >
+                Let the AI choose
+              </button>
+              {STACKS.map((s) => (
+                <button
+                  type="button"
+                  key={s}
+                  className={`chip ${details.tech_stack === s ? 'on' : ''}`}
+                  onClick={() => setDetails({ ...details, tech_stack: s })}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+            <div className="field">
+              <span>AI settings</span>
+              <RunOptions config={config} value={options} onChange={setOptions} disabled={busy} />
+            </div>
+          </div>
+        </details>
 
         {error && <div className="banner error">{error}</div>}
         <div className="form-actions">
-          <span className="muted small">{config ? `Model: ${config.model} · effort ${config.effort}` : ''}</span>
-          <button className="btn primary" disabled={busy}>
+          <span className="muted small">A build usually takes 5–20 minutes. You can watch progress live.</span>
+          <button className="btn primary" disabled={busy || prompt.trim().length < 10}>
             {busy ? 'Starting…' : 'Build project'}
           </button>
         </div>

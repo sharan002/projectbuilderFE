@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../api'
 
 export default function DetailsModal({ project, onClose, onSaved }) {
@@ -8,8 +8,14 @@ export default function DetailsModal({ project, onClose, onSaved }) {
     tech_stack: project.tech_stack,
     description: project.description,
     extra_requirements: project.extra_requirements || '',
+    agent_notes: project.agent_notes || '',
   })
   const [error, setError] = useState('')
+  const [attachments, setAttachments] = useState([])
+
+  useEffect(() => {
+    api.attachments(project.id, 'project').then(setAttachments).catch(() => {})
+  }, [project.id])
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
 
   const save = async (e) => {
@@ -51,6 +57,26 @@ export default function DetailsModal({ project, onClose, onSaved }) {
         <label>
           Extra requirements
           <textarea rows={3} value={form.extra_requirements} onChange={set('extra_requirements')} />
+        </label>
+        {attachments.length > 0 && (
+          <div className="field">
+            <span>Brief attachments</span>
+            <div className="attachments">
+              {attachments.map((a) => (
+                <a key={a.id} className="attachment-chip" href={api.attachmentUrl(a.id)} target="_blank" rel="noreferrer">
+                  {a.media_type.startsWith('image/') ? '🖼' : '📄'} {a.name}
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+        <label>
+          AI architecture notes{' '}
+          <span className="muted small">
+            (written by the AI after each run so later changes start without re-reading the project; correct them if
+            needed)
+          </span>
+          <textarea rows={6} value={form.agent_notes} onChange={set('agent_notes')} placeholder="Created after the first build." />
         </label>
         {error && <div className="banner error">{error}</div>}
         <div className="form-actions">
