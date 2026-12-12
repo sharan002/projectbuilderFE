@@ -99,7 +99,7 @@ export default function CodeEditor({ projectId, path, reloadKey, readOnly, onSav
           <div className="muted pad">Loading…</div>
         ) : (
           <Editor
-            theme="vs-dark"
+            theme="vs"
             path={path}
             language={languageFor(path)}
             value={value}

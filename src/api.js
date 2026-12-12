@@ -1,21 +1,103 @@
 const BASE = '/api'
 
-async function request(method, path, body) {
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message)
+    this.status = status
+  }
+}
+
+const FIELD_NAMES = { phone: 'Phone number', college: 'College', name: 'Name', roll: 'Roll number', title: 'Title',
+  description: 'Description', password: 'Password', username: 'Username', domain: 'Domain' }
+
+async function request(method, path, body, { form } = {}) {
   const res = await fetch(BASE + path, {
     method,
-    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    credentials: 'same-origin',
+    headers: body !== undefined && !form ? { 'Content-Type': 'application/json' } : undefined,
+    body: form || (body !== undefined ? JSON.stringify(body) : undefined),
   })
   if (res.status === 204) return null
   const data = await res.json().catch(() => null)
   if (!res.ok) {
     let msg = data?.detail ?? `Request failed (${res.status})`
-    if (Array.isArray(msg)) msg = msg.map((d) => `${d.loc?.slice(-1)[0]}: ${d.msg}`).join(', ')
-    throw new Error(msg)
+    if (Array.isArray(msg)) {
+      msg = msg.map((d) => {
+        const field = d.loc?.slice(-1)[0]
+        return `${FIELD_NAMES[field] || field}: ${d.msg.replace(/^Value error, /, '')}`
+      }).join(' · ')
+    }
+    if (res.status === 401) {
+      const role = path.startsWith('/student') ? 'student' : 'counsellor'
+      window.dispatchEvent(new CustomEvent('auth-expired', { detail: { role } }))
+    }
+    throw new ApiError(msg, res.status)
   }
   return data
 }
 
+const upload = (path, file) => {
+  const form = new FormData()
+  form.append('file', file)
+  return request('POST', path, undefined, { form })
+}
+
+/** Student portal (team signed in with its phone number). */
+export const student = {
+  catalog: () => request('GET', '/catalog'),
+  register: (body) => request('POST', '/student/register', body),
+  login: (phone) => request('POST', '/student/login', { phone }),
+  logout: () => request('POST', '/student/logout'),
+  me: () => request('GET', '/student/me'),
+  editProject: (body) => request('PATCH', '/student/me/project', body),
+  confirm: () => request('POST', '/student/me/confirm'),
+  saveFeatures: (features) => request('PUT', '/student/me/features', { features }),
+  uploadPaper: (file) => upload('/student/me/papers', file),
+  deletePaper: (id) => request('DELETE', `/student/me/papers/${id}`),
+  paperUrl: (id) => `${BASE}/student/me/papers/${id}`,
+  uploadReviewFile: (key, slot, file) => upload(`/student/me/reviews/${key}/upload/${slot}`, file),
+  removeReviewFile: (key, slot) => request('DELETE', `/student/me/reviews/${key}/upload/${slot}`),
+  updateReview: (key, body) => request('PATCH', `/student/me/reviews/${key}`, body),
+  submitReview: (key) => request('POST', `/student/me/reviews/${key}/submit`),
+  fileUrl: (key, slot) => `${BASE}/student/me/reviews/${key}/files/${slot}`,
+}
+
+/** Counsellor area: sign-in, catalogue, teams and reviews. */
+export const counsellor = {
+  me: () => request('GET', '/auth/counsellor/me'),
+  setup: (body) => request('POST', '/auth/counsellor/setup', body),
+  login: (body) => request('POST', '/auth/counsellor/login', body),
+  logout: () => request('POST', '/auth/counsellor/logout'),
+  accounts: () => request('GET', '/counsellor/accounts'),
+  addAccount: (body) => request('POST', '/counsellor/accounts', body),
+  deleteAccount: (u) => request('DELETE', `/counsellor/accounts/${encodeURIComponent(u)}`),
+  catalog: () => request('GET', '/counsellor/catalog'),
+  createEntry: (body) => request('POST', '/counsellor/catalog', body),
+  updateEntry: (id, body) => request('PUT', `/counsellor/catalog/${id}`, body),
+  deleteEntry: (id) => request('DELETE', `/counsellor/catalog/${id}`),
+  suggestEntry: (projectId) => request('GET', `/counsellor/catalog-suggestion?project_id=${encodeURIComponent(projectId)}`),
+  builderProjects: () => request('GET', '/counsellor/builder-projects'),
+  teams: () => request('GET', '/counsellor/teams'),
+  team: (id) => request('GET', `/counsellor/teams/${id}`),
+  editTeam: (id, body) => request('PATCH', `/counsellor/teams/${id}`, body),
+  deleteTeam: (id) => request('DELETE', `/counsellor/teams/${id}`),
+  generate: (id, key, what, instructions) =>
+    request('POST', `/counsellor/teams/${id}/reviews/${key}/generate/${what}`, { instructions }),
+  projectPlan: (id, key) => request('GET', `/counsellor/teams/${id}/reviews/${key}/project`),
+  runProject: (id, key, instruction) => request('POST', `/counsellor/teams/${id}/reviews/${key}/project`, { instruction }),
+  linkProject: (id, key) => request('POST', `/counsellor/teams/${id}/reviews/${key}/link-project`),
+  attachVersion: (id, key, version) =>
+    request('POST', `/counsellor/teams/${id}/reviews/${key}/attach-version`, { version: version ?? null }),
+  uploadOutput: (id, key, what, file) => upload(`/counsellor/teams/${id}/reviews/${key}/upload/${what}`, file),
+  removeOutput: (id, key, what) => request('DELETE', `/counsellor/teams/${id}/reviews/${key}/outputs/${what}`),
+  approve: (id, key, note) => request('POST', `/counsellor/teams/${id}/reviews/${key}/approve`, { note }),
+  returnReview: (id, key, note) => request('POST', `/counsellor/teams/${id}/reviews/${key}/return`, { note }),
+  reopen: (id, key) => request('POST', `/counsellor/teams/${id}/reviews/${key}/reopen`),
+  fileUrl: (id, key, slot) => `${BASE}/counsellor/teams/${id}/files/${key}/${slot}`,
+  paperUrl: (id, pid) => `${BASE}/counsellor/teams/${id}/papers/${pid}`,
+}
+
+/** Project builder (counsellors only). */
 export const api = {
   config: () => request('GET', '/config'),
   listProjects: () => request('GET', '/projects'),

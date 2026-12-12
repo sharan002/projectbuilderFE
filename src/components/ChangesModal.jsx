@@ -80,7 +80,7 @@ export default function ChangesModal({ projectId, version, onClose }) {
           <div className="changes-diff">
             {selected && diff ? (
               <DiffEditor
-                theme="vs-dark"
+                theme="vs"
                 original={diff.old}
                 modified={diff.new}
                 language={languageFor(selected)}

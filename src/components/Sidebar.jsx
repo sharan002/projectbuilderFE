@@ -19,13 +19,6 @@ export default function Sidebar({ projects, selectedId, onSelect, onNew }) {
 
   return (
     <aside className="sidebar">
-      <div className="brand">
-        <span className="logo">⚙</span>
-        <div>
-          <div className="brand-name">AI Project Builder</div>
-          <div className="brand-sub">for education counsellors</div>
-        </div>
-      </div>
       <button className="btn primary block" onClick={onNew}>
         + New project
       </button>
@@ -52,6 +45,7 @@ export default function Sidebar({ projects, selectedId, onSelect, onNew }) {
                 {p.current_version ? `v${p.current_version}` : STATUS_LABEL[p.status] || p.status}
                 {p.status === 'building' ? ' · working…' : ''}
               </span>
+              {p.team_id && <span className="tag team-tag">Team copy</span>}
             </span>
           </button>
         ))}

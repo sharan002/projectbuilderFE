@@ -8,7 +8,7 @@ import FileTree from './FileTree'
 import VersionsMenu from './VersionsMenu'
 import { STATUS_LABEL } from './Sidebar'
 
-export default function ProjectView({ projectId, config, onChanged, onDeleted }) {
+export default function ProjectView({ projectId, config, onChanged, onDeleted, headerExtra }) {
   const [changesVersion, setChangesVersion] = useState(null)
   const [project, setProject] = useState(null)
   const [files, setFiles] = useState([])
@@ -158,6 +158,7 @@ export default function ProjectView({ projectId, config, onChanged, onDeleted })
             onRestored={loadAll}
             onViewChanges={setChangesVersion}
           />
+          {headerExtra?.(project)}
           <button className="btn" onClick={() => setShowDetails(true)}>
             Details
           </button>
