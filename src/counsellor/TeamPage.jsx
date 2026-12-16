@@ -4,6 +4,8 @@ import { counsellor } from '../api.js'
 import { DownloadLink, UploadButton, fmtDate, fmtSize } from '../lib/files.jsx'
 import Icon from '../lib/Icons.jsx'
 import { REVIEWS, STATUS_TEXT } from '../lib/reviews.js'
+import { useCanDownload } from './me.js'
+import PreviewModal from './PreviewModal.jsx'
 
 const PILL = { open: '', submitted: 'warn', returned: 'warn', approved: 'ok' }
 
@@ -100,6 +102,12 @@ function ReviewPanel({ team, stageKey, setTeam, reload }) {
   const id = team.id
   const outputs = r.outputs || {}
   const inherited = !r.template && r.template_from
+  const canDownload = useCanDownload()
+  const [preview, setPreview] = useState(null)
+  const fileLinks = (slot, label) => <>
+    {' '}<button className="link-btn" onClick={() => setPreview({ slot, label })}>Preview</button>
+    {canDownload && <> · <a href={counsellor.fileUrl(id, stageKey, slot)}>Download</a></>}
+  </>
 
   return (
     <section className="pane review-panel">
@@ -111,6 +119,7 @@ function ReviewPanel({ team, stageKey, setTeam, reload }) {
             {r.status === 'submitted' && `Submitted ${fmtDate(r.submitted_at)}. Generate the files, check them, then approve to release them to the team.`}
             {r.status === 'returned' && 'Sent back to the team. They will resubmit after making the change.'}
             {r.status === 'approved' && `Approved ${fmtDate(r.approved_at)}${r.approved_by ? ` by ${r.approved_by}` : ''}. The team can download the files.`}
+            {!canDownload && ' Use Preview to check each file before approving.'}
           </p>
         </div>
         <span className={`status ${PILL[r.status]}`}>{STATUS_TEXT[r.status]}</span>
@@ -119,12 +128,12 @@ function ReviewPanel({ team, stageKey, setTeam, reload }) {
       <h3 className="sub first">From the team</h3>
       <div className="kv">
         <div><span>PPT template</span>
-          {r.template ? <span>{r.template.name} · {fmtSize(r.template.size)} <a href={counsellor.fileUrl(id, stageKey, 'template')}>Download</a></span>
+          {r.template ? <span>{r.template.name} · {fmtSize(r.template.size)}{fileLinks('template', 'PPT template')}</span>
             : inherited ? <span>Same as the {r.template_from}</span> : <span className="muted">Not uploaded (the default design will be used)</span>}
         </div>
         {stage.report && <div><span>Report</span>
           <span>{r.want_report ? 'Requested' : 'Not requested'}
-            {r.report_template && <> · template {r.report_template.name} <a href={counsellor.fileUrl(id, stageKey, 'report_template')}>Download</a></>}</span>
+            {r.report_template && <> · template {r.report_template.name}{fileLinks('report_template', 'Report template')}</>}</span>
         </div>}
         {stage.features && <div><span>Features</span><span>{team.features.filter((f) => !f.removed).length} in the list (see the side panel)</span></div>}
         {r.student_note && <div><span>Note</span><span className="pre">{r.student_note}</span></div>}
@@ -162,6 +171,7 @@ function ReviewPanel({ team, stageKey, setTeam, reload }) {
           )}
         </div>
       </div>
+      {preview && <PreviewModal teamId={id} stageKey={stageKey} slot={preview.slot} label={preview.label} onClose={() => setPreview(null)} />}
     </section>
   )
 }
@@ -180,6 +190,8 @@ function OutputCard({ what, label, accept, team, stageKey, act, busy, hint }) {
   const running = job?.status === 'running'
   const [open, setOpen] = useState(false)
   const [instructions, setInstructions] = useState(job?.instructions || '')
+  const [showPreview, setShowPreview] = useState(false)
+  const canDownload = useCanDownload()
   const approved = r.status === 'approved'
   const generate = () => act(async () => {
     const out = await counsellor.generate(team.id, stageKey, what, instructions)
@@ -196,7 +208,8 @@ function OutputCard({ what, label, accept, team, stageKey, act, busy, hint }) {
           {hint && <small className="hint-line">{hint}</small>}
         </div>
         <div className="acts">
-          {file && <DownloadLink href={counsellor.fileUrl(team.id, stageKey, what)} label="Download" />}
+          {file && <button className="btn sm" onClick={() => setShowPreview(true)}><Icon name="eye" size={16} />Preview</button>}
+          {file && canDownload && <DownloadLink href={counsellor.fileUrl(team.id, stageKey, what)} label="Download" />}
           {!approved && <>
             <button className={`btn sm${file ? '' : ' primary'}`} disabled={busy || running} onClick={() => (file ? setOpen(!open) : generate())}>
               <Icon name={file ? 'refresh' : 'sparkle'} size={16} />{file ? 'Regenerate' : 'Generate'}
@@ -217,6 +230,7 @@ function OutputCard({ what, label, accept, team, stageKey, act, busy, hint }) {
           <button className="btn sm primary" disabled={busy || running} onClick={generate}><Icon name="sparkle" size={16} />{file ? 'Generate again' : 'Generate'}</button>
         </div>
       )}
+      {showPreview && <PreviewModal teamId={team.id} stageKey={stageKey} slot={what} label={label} onClose={() => setShowPreview(false)} />}
     </div>
   )
 }
@@ -230,6 +244,8 @@ function ProjectCard({ team, stageKey, act, busy, reload }) {
   const [plan, setPlan] = useState(null)
   const [instruction, setInstruction] = useState('')
   const [err, setErr] = useState('')
+  const [showPreview, setShowPreview] = useState(false)
+  const canDownload = useCanDownload()
   const approved = r.status === 'approved'
 
   const openPlan = async () => {
@@ -263,7 +279,8 @@ function ProjectCard({ team, stageKey, act, busy, reload }) {
             : project ? `Team project v${project.version}${running ? ' · AI is working…' : ''}` : 'No project for this team yet'}</small>
         </div>
         <div className="acts">
-          {file && <DownloadLink href={counsellor.fileUrl(team.id, stageKey, 'zip')} label="Download" />}
+          {file && <button className="btn sm" onClick={() => setShowPreview(true)}><Icon name="eye" size={16} />Preview</button>}
+          {file && canDownload && <DownloadLink href={counsellor.fileUrl(team.id, stageKey, 'zip')} label="Download" />}
           {project && <Link className="btn sm" to={`/counsellor/builder/${project.id}`}><Icon name="external" size={16} />Open in builder</Link>}
           {!approved && <>
             <button className={`btn sm${file ? '' : ' primary'}`} disabled={busy || running} onClick={openPlan}>
@@ -292,6 +309,7 @@ function ProjectCard({ team, stageKey, act, busy, reload }) {
           </div>
         </div>
       )}
+      {showPreview && <PreviewModal teamId={team.id} stageKey={stageKey} slot="zip" label="Complete project (ZIP)" onClose={() => setShowPreview(false)} />}
     </div>
   )
 }
@@ -300,6 +318,7 @@ function ProjectCard({ team, stageKey, act, busy, reload }) {
 
 function TeamAside({ team, setTeam }) {
   const [editing, setEditing] = useState(false)
+  const canDownload = useCanDownload()
   return (
     <aside className="team-aside">
       <section className="aside-box">
@@ -312,8 +331,9 @@ function TeamAside({ team, setTeam }) {
           <div><dt>Guide</dt><dd>{team.guide || '—'}</dd></div>
           <div><dt>Base papers</dt><dd>{team.papers.length} of {team.base_papers}</dd></div>
         </dl>
-        {team.papers.map((p) => (
-          <a key={p.id} className="paper-link" href={counsellor.paperUrl(team.id, p.id)}><Icon name="file" size={15} />{p.name}</a>
+        {team.papers.map((p) => (canDownload
+          ? <a key={p.id} className="paper-link" href={counsellor.paperUrl(team.id, p.id)}><Icon name="file" size={15} />{p.name}</a>
+          : <span key={p.id} className="paper-link"><Icon name="file" size={15} />{p.name}</span>
         ))}
       </section>
 

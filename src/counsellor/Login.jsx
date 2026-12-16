@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { counsellor } from '../api.js'
 import { Brand } from '../lib/Icons.jsx'
 
-export default function CounsellorLogin({ needsSetup, onSignedIn }) {
+export default function CounsellorLogin({ needsSetup, onSignedIn, passwordLogin = true, crmUrl }) {
   const [f, setF] = useState({ name: '', username: '', password: '' })
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -19,6 +19,28 @@ export default function CounsellorLogin({ needsSetup, onSignedIn }) {
     } finally {
       setBusy(false)
     }
+  }
+  if (!passwordLogin) {
+    return (
+      <div className="auth">
+        <div className="auth-card narrow-card">
+          <section className="auth-main">
+            <div className="auth-form">
+              <Brand sub="Counsellor" />
+              <div>
+                <h2>Sign in through the CRM</h2>
+                <p className="muted lead-in">
+                  Counsellors work final-year teams from the CRM, under <b>Final Year Project</b>. Admins can open the
+                  project builder from there too.
+                </p>
+              </div>
+              {crmUrl && <a className="btn primary lg" href={crmUrl}>Open the CRM</a>}
+              <p className="switch"><Link to="/login">Student sign-in</Link></p>
+            </div>
+          </section>
+        </div>
+      </div>
+    )
   }
   return (
     <div className="auth">

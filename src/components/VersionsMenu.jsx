@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
+import { useCanDownload } from '../counsellor/me.js'
 
 export default function VersionsMenu({ projectId, refreshKey, disabled, onRestored, onViewChanges }) {
+  const canDownload = useCanDownload()
   const [open, setOpen] = useState(false)
   const [versions, setVersions] = useState([])
   const ref = useRef(null)
@@ -45,9 +47,11 @@ export default function VersionsMenu({ projectId, refreshKey, disabled, onRestor
                 <div className="small version-summary">{(v.summary || '').replace(/[#*`]/g, '').slice(0, 140)}</div>
               </div>
               <div className="version-actions">
-                <a className="link small" href={api.versionDownloadUrl(projectId, v.version)}>
-                  ZIP
-                </a>
+                {canDownload && (
+                  <a className="link small" href={api.versionDownloadUrl(projectId, v.version)}>
+                    ZIP
+                  </a>
+                )}
                 {v.version > 1 && (
                   <button
                     className="link small"

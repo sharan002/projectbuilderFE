@@ -7,8 +7,10 @@ import DetailsModal from './DetailsModal'
 import FileTree from './FileTree'
 import VersionsMenu from './VersionsMenu'
 import { STATUS_LABEL } from './Sidebar'
+import { useCanDownload } from '../counsellor/me.js'
 
 export default function ProjectView({ projectId, config, onChanged, onDeleted, headerExtra }) {
+  const canDownload = useCanDownload()
   const [changesVersion, setChangesVersion] = useState(null)
   const [project, setProject] = useState(null)
   const [files, setFiles] = useState([])
@@ -162,13 +164,15 @@ export default function ProjectView({ projectId, config, onChanged, onDeleted, h
           <button className="btn" onClick={() => setShowDetails(true)}>
             Details
           </button>
-          <a
-            className={`btn primary ${files.length ? '' : 'disabled'}`}
-            href={files.length ? api.downloadUrl(projectId) : undefined}
-            title="Download the latest files as a ZIP"
-          >
-            ⬇ Download ZIP
-          </a>
+          {canDownload && (
+            <a
+              className={`btn primary ${files.length ? '' : 'disabled'}`}
+              href={files.length ? api.downloadUrl(projectId) : undefined}
+              title="Download the latest files as a ZIP"
+            >
+              ⬇ Download ZIP
+            </a>
+          )}
           <button className="btn ghost danger" onClick={remove} title="Delete project">
             🗑
           </button>

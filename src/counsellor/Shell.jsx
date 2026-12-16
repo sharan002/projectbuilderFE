@@ -6,6 +6,7 @@ import Accounts from './Accounts.jsx'
 import Builder from './Builder.jsx'
 import Catalogue from './Catalogue.jsx'
 import CounsellorLogin from './Login.jsx'
+import { MeContext } from './me.js'
 import TeamPage from './TeamPage.jsx'
 import Teams from './Teams.jsx'
 
@@ -22,7 +23,8 @@ export default function CounsellorShell() {
 
   if (error) return <div className="center-page"><div className="box"><h2>Can’t reach the server</h2><p>{error}</p></div></div>
   if (!me) return <div className="center-page"><p className="muted">Loading…</p></div>
-  if (!me.signed_in) return <CounsellorLogin needsSetup={me.needs_setup} onSignedIn={(m) => setMe({ ...m, signed_in: true })} />
+  if (!me.signed_in) return <CounsellorLogin needsSetup={me.needs_setup} passwordLogin={me.password_login !== false} crmUrl={me.crm_url}
+    onSignedIn={(m) => setMe({ ...me, ...m, signed_in: true })} />
 
   const signOut = async () => {
     await counsellor.logout().catch(() => {})
@@ -31,6 +33,7 @@ export default function CounsellorShell() {
   const link = ({ isActive }) => `cs-link${isActive ? ' active' : ''}`
 
   return (
+    <MeContext.Provider value={me}>
     <div className="cs">
       <header className="cs-top">
         <Brand sub="Counsellor" />
@@ -38,7 +41,7 @@ export default function CounsellorShell() {
           <NavLink to="/counsellor/teams" className={link}><Icon name="users" size={17} />Teams &amp; reviews</NavLink>
           <NavLink to="/counsellor/catalogue" className={link}><Icon name="grid" size={17} />Catalogue</NavLink>
           <NavLink to="/counsellor/builder" className={link}><Icon name="code" size={17} />Project builder</NavLink>
-          <NavLink to="/counsellor/accounts" className={link}><Icon name="key" size={17} />Accounts</NavLink>
+          {me.password_login !== false && <NavLink to="/counsellor/accounts" className={link}><Icon name="key" size={17} />Accounts</NavLink>}
         </nav>
         <div className="cs-me">
           <span>{me.name || me.username}</span>
@@ -57,5 +60,6 @@ export default function CounsellorShell() {
         </Routes>
       </div>
     </div>
+    </MeContext.Provider>
   )
 }

@@ -5,6 +5,7 @@ import { api } from '../api'
 import ActivityLog from './ActivityLog'
 import AttachmentPicker from './AttachmentPicker'
 import RunOptions, { defaultOptions } from './RunOptions'
+import { useCanDownload } from '../counsellor/me.js'
 
 // One chat box: the AI decides whether a message needs a change (new version) or just a reply.
 const SUGGESTIONS = [
@@ -51,6 +52,7 @@ export default function ChatPanel({
   onViewChanges,
   onLiveEvent,
 }) {
+  const canDownload = useCanDownload()
   const [text, setText] = useState('')
   const [options, setOptions] = useState(defaultOptions(config, 'chat'))
   const [showSettings, setShowSettings] = useState(false)
@@ -133,9 +135,11 @@ export default function ChatPanel({
                   AI {m.version ? <span className="tag">v{m.version}</span> : null}
                   {m.version ? (
                     <>
-                      <a className="link small" href={api.versionDownloadUrl(project.id, m.version)}>
-                        Download v{m.version}
-                      </a>
+                      {canDownload && (
+                        <a className="link small" href={api.versionDownloadUrl(project.id, m.version)}>
+                          Download v{m.version}
+                        </a>
+                      )}
                       {m.version > 1 && (
                         <button className="link small" onClick={() => onViewChanges(m.version)}>
                           See what changed

@@ -94,6 +94,7 @@ export const counsellor = {
   returnReview: (id, key, note) => request('POST', `/counsellor/teams/${id}/reviews/${key}/return`, { note }),
   reopen: (id, key) => request('POST', `/counsellor/teams/${id}/reviews/${key}/reopen`),
   fileUrl: (id, key, slot) => `${BASE}/counsellor/teams/${id}/files/${key}/${slot}`,
+  preview: (id, key, slot) => request('GET', `/counsellor/teams/${id}/reviews/${key}/preview/${slot}`),
   paperUrl: (id, pid) => `${BASE}/counsellor/teams/${id}/papers/${pid}`,
 }
 
