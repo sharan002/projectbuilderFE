@@ -64,7 +64,7 @@ export default function Teams() {
                 <tr key={t.id}>
                   <td>
                     <Link to={`/counsellor/teams/${t.id}`} className="row-title">{t.title}</Link>
-                    <small className="muted block">{t.domain}{t.own ? ' · own project' : ''}{t.confirmed ? '' : ' · topic not confirmed'}</small>
+                    <small className="muted block">{[t.domain, t.own && 'own project', !t.confirmed && 'topic not confirmed'].filter(Boolean).join(' · ')}</small>
                   </td>
                   <td>{t.lead}<small className="muted block">{t.members} {t.members === 1 ? 'member' : 'members'} · {t.college}</small></td>
                   <td>

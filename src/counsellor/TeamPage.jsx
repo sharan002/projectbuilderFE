@@ -44,7 +44,7 @@ export default function TeamPage() {
       <Link to="/counsellor/teams" className="back"><Icon name="arrowLeft" size={16} />All teams</Link>
       <div className="cs-head">
         <div>
-          <span className="lbl">{team.domain}{team.own ? ' · own project' : team.catalog ? ` · from catalogue: ${team.catalog.title}` : ''}</span>
+          <span className="lbl">{[team.domain, team.own ? 'own project' : team.catalog ? `from catalogue: ${team.catalog.title}` : ''].filter(Boolean).join(' · ')}</span>
           <h1>{team.title}</h1>
           <p className="muted">{team.members[0]?.name} · +91 {team.phone}{team.email ? ` · ${team.email}` : ''} · {team.college}</p>
         </div>
@@ -327,6 +327,7 @@ function TeamAside({ team, setTeam }) {
           {team.members.map((m, i) => <li key={i}><span>{m.name}{i === 0 && <em> · lead</em>}</span><small>{m.roll}</small></li>)}
         </ol>
         <dl className="facts plain tight">
+          <div><dt>Degree</dt><dd>{team.degree || '—'}</dd></div>
           <div><dt>Department</dt><dd>{team.department || '—'}</dd></div>
           <div><dt>Guide</dt><dd>{team.guide || '—'}</dd></div>
           <div><dt>Base papers</dt><dd>{team.papers.length} of {team.base_papers}</dd></div>
@@ -358,7 +359,7 @@ function TeamAside({ team, setTeam }) {
 
 function EditDetails({ team, setTeam, done }) {
   const [f, setF] = useState({ title: team.title, description: team.description, tech_stack: team.tech_stack || '',
-    college: team.college, department: team.department, guide: team.guide })
+    college: team.college, degree: team.degree || '', department: team.department, guide: team.guide })
   const [err, setErr] = useState('')
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const save = async (e) => {
@@ -376,6 +377,7 @@ function EditDetails({ team, setTeam, done }) {
       <label>Description<textarea rows="5" value={f.description} onChange={set('description')} required minLength={10} /></label>
       <label>Tech stack<input value={f.tech_stack} onChange={set('tech_stack')} placeholder="Leave empty to let the AI choose" /></label>
       <label>College<input value={f.college} onChange={set('college')} /></label>
+      <label>Degree<input value={f.degree} onChange={set('degree')} maxLength={80} /></label>
       <label>Department<input value={f.department} onChange={set('department')} /></label>
       <label>Guide<input value={f.guide} onChange={set('guide')} /></label>
       {err && <div className="error">{err}</div>}

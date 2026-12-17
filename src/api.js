@@ -10,11 +10,11 @@ export class ApiError extends Error {
 const FIELD_NAMES = { phone: 'Phone number', college: 'College', name: 'Name', roll: 'Roll number', title: 'Title',
   description: 'Description', password: 'Password', username: 'Username', domain: 'Domain' }
 
-async function request(method, path, body, { form } = {}) {
+async function request(method, path, body, { form, headers } = {}) {
   const res = await fetch(BASE + path, {
     method,
     credentials: 'same-origin',
-    headers: body !== undefined && !form ? { 'Content-Type': 'application/json' } : undefined,
+    headers: { ...(body !== undefined && !form ? { 'Content-Type': 'application/json' } : {}), ...headers },
     body: form || (body !== undefined ? JSON.stringify(body) : undefined),
   })
   if (res.status === 204) return null
@@ -42,9 +42,38 @@ const upload = (path, file) => {
   return request('POST', path, undefined, { form })
 }
 
+/** A random id for this browser, kept in localStorage: AI project suggestions are counted per browser
+ *  (students of one college share an IP address). */
+let memoryClientId = ''
+function clientId() {
+  const ok = (v) => /^[A-Za-z0-9-]{16,64}$/.test(v || '')
+  try {
+    const saved = localStorage.getItem('pr_client')
+    if (ok(saved)) return saved
+  } catch { /* storage blocked: fall back to an id for this page only */ }
+  if (!ok(memoryClientId)) {
+    memoryClientId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, '0')).join('')
+  }
+  try {
+    localStorage.setItem('pr_client', memoryClientId)
+  } catch { /* ignore */ }
+  return memoryClientId
+}
+const asClient = () => ({ headers: { 'X-Client-Id': clientId() } })
+
 /** Student portal (team signed in with its phone number). */
 export const student = {
   catalog: () => request('GET', '/catalog'),
+  /** AI project ideas from any of { domain, degree, department, description, interests } (a domain, department or
+   *  description is needed), plus exclude: [titles already shown]
+   *  -> { ideas: [{ title, intro, domain }], used, limit, reset_at }. A browser gets `limit` ideas per window. */
+  projectIdeas: (body) => request('POST', '/catalog/ideas', body, asClient()),
+  /** How many suggestions this browser has seen -> { used, limit, reset_at (null when no window is open) } */
+  ideasQuota: () => request('GET', '/catalog/ideas/quota', undefined, asClient()),
+  /** -> { max_papers, max_upload_mb } for base papers attached while registering */
+  limits: () => request('GET', '/catalog/limits'),
+  /** AI feature ideas for the signed-in team's project -> { suggestions: [text] } */
+  featureIdeas: (refresh = false) => request('GET', `/student/me/feature-suggestions${refresh ? '?refresh=true' : ''}`),
   register: (body) => request('POST', '/student/register', body),
   login: (phone) => request('POST', '/student/login', { phone }),
   logout: () => request('POST', '/student/logout'),

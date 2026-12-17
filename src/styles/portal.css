@@ -543,3 +543,45 @@ label.btn{margin:0}
 .pv-files li{display:flex;justify-content:space-between;gap:12px;padding:2px 10px}
 .pv-files li:nth-child(odd){background:var(--hover)}
 .pv-readme{white-space:pre-wrap;font-size:13px;background:var(--panel);border-radius:8px;padding:12px;margin:0}
+
+/* ---------- AI suggestions: project ideas (domain page) and feature ideas ---------- */
+.ideas{margin-top:40px;padding-top:32px;border-top:1px solid var(--line);display:grid;gap:16px}
+.ideas-head h2{display:flex;align-items:center;gap:8px}
+.ideas-head h2 svg{color:var(--accent)}
+.ideas-head p{margin-top:8px;color:var(--muted);max-width:66ch}
+.ideas-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:12px;align-items:end;max-width:900px}
+.ideas-form label{display:block;font-size:14px;font-weight:500;margin-bottom:6px}
+.ideas-wait{font-size:14px}
+.ideas-hint{font-size:14px;margin-top:-6px}
+.idea-domain{display:inline-block;font-size:12px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin-bottom:6px}
+/* registration: the two ways to start, the own-project form and the suggestions page */
+.domains.start{grid-template-columns:repeat(2,minmax(0,1fr));max-width:780px;gap:16px}
+.start-card{min-height:200px;padding:24px}
+.start-card p{font-size:15px}
+.field-label{display:block;font-size:14px;font-weight:500;margin:0 0 6px}
+.field-hint{margin:0 0 4px}
+.stack-chips{margin-top:10px}
+.idea-chips.stack-chips button{font-size:13px;padding:4px 10px}
+.idea-chips.stack-chips button.on{border-color:var(--ink);background:var(--panel)}
+.stack-chips button.on svg{color:var(--ok)}
+.ideas.suggest{margin-top:0;padding-top:0;border-top:0}
+.ideas-form.suggest-form{grid-template-columns:minmax(0,.6fr) minmax(0,1.3fr) minmax(0,1fr) auto;max-width:1040px}
+.limit-note{display:flex;align-items:center;gap:8px;margin:0;padding:10px 12px;border-radius:6px;background:var(--panel);font-size:14px}
+.limit-note svg{flex:none;color:var(--muted)}
+.reg-done{display:grid;gap:10px;justify-items:start;padding:14px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+.reg-done ul{margin:0;padding-left:20px;color:var(--muted)}
+.ideas-list{margin-top:4px}
+.ideas-foot{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;font-size:13px}
+.narrow-hint{max-width:640px;margin:0 0 18px;display:flex;gap:8px;align-items:center}
+.feat-ideas{margin-top:22px;padding:16px;border:1px dashed var(--steel);border-radius:8px;display:grid;gap:8px}
+.feat-ideas-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.feat-ideas-head b{display:flex;align-items:center;gap:8px;font-weight:600}
+.feat-ideas-head b svg{color:var(--accent)}
+.feat-ideas .feat-note{margin-top:0}
+.idea-chips{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.idea-chips button{display:inline-flex;align-items:center;gap:6px;text-align:left;font:inherit;font-size:14px;line-height:1.35;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;transition:border-color .15s,background .15s}
+.idea-chips button svg{flex:none;color:var(--muted)}
+.idea-chips button:hover:not(:disabled){border-color:var(--ink);background:var(--hover)}
+.idea-chips button:hover:not(:disabled) svg{color:var(--accent)}
+.idea-chips button:disabled{opacity:.55;cursor:default}
+@media (max-width:760px){.ideas-form,.ideas-form.suggest-form,.domains.start{grid-template-columns:1fr}.start-card{min-height:0;padding:18px}}

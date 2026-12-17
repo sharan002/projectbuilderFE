@@ -106,7 +106,7 @@ export default function Portal({ team, setTeam, onLogout }) {
             <summary><span>Project info</span><em>{team.title}</em><i className="chev" aria-hidden="true" /></summary>
             <dl className="facts">
               <div><dt>Project</dt><dd>{team.title}</dd></div>
-              <div><dt>Domain</dt><dd>{team.domain}</dd></div>
+              <div><dt>Domain</dt><dd>{team.domain || '—'}</dd></div>
               <div><dt>Team</dt><dd>{team.members.length} {team.members.length === 1 ? 'member' : 'members'}</dd></div>
               <div><dt>College</dt><dd>{team.college}</dd></div>
               {team.guide && <div><dt>Guide</dt><dd>{team.guide}</dd></div>}
@@ -192,6 +192,7 @@ function ProjectTab({ team, setTeam }) {
       </div>
       <dl className="facts plain">
         <div><dt>College</dt><dd>{team.college}</dd></div>
+        <div><dt>Degree</dt><dd>{team.degree || '—'}</dd></div>
         <div><dt>Department</dt><dd>{team.department || '—'}</dd></div>
         <div><dt>Guide</dt><dd>{team.guide || '—'}</dd></div>
       </dl>

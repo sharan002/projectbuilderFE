@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { student } from '../api.js'
 import Icon from '../lib/Icons.jsx'
 
@@ -36,7 +36,7 @@ export default function FeaturesEditor({ team, setTeam }) {
           : 'The list is locked while your counsellor prepares the current review. It opens again for the Third Review.'}
       </p>
       {team.own && list.length === 0 && (
-        <p className="feat-hint">Your project isn’t one of our listed projects, so the list starts empty. Add the features your project should have.</p>
+        <p className="feat-hint">Your project isn’t one of our listed projects, so the list starts empty. Add the features your project should have{editable ? ', or pick from the suggestions below' : ''}.</p>
       )}
       {editable && (
         <form className="feat-add" onSubmit={add}>
@@ -58,6 +58,7 @@ export default function FeaturesEditor({ team, setTeam }) {
             </li>
           ))}
         </ul>}
+      {editable && <FeatureIdeas list={list} save={save} />}
       {removed.length > 0 && (
         <details className="feat-removed">
           <summary>Removed ({removed.length})</summary>
@@ -71,5 +72,68 @@ export default function FeaturesEditor({ team, setTeam }) {
         </details>
       )}
     </section>
+  )
+}
+
+// AI feature ideas from the project's domain, title and description. Click one to add it.
+function FeatureIdeas({ list, save }) {
+  const [ideas, setIdeas] = useState(null)
+  const [state, setState] = useState('load') // load | ready | refresh | adding | error
+  const [err, setErr] = useState('')
+  const fetchIdeas = async (refresh) => {
+    setErr('')
+    setState(refresh ? 'refresh' : 'load')
+    try {
+      setIdeas((await student.featureIdeas(refresh)).suggestions)
+      setState('ready')
+    } catch (x) {
+      setErr(x.message)
+      setState(ideas ? 'ready' : 'error')
+    }
+  }
+  useEffect(() => {
+    fetchIdeas(false)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const have = new Set(list.map((f) => f.text.toLowerCase()))
+  const open = (ideas || []).filter((t) => !have.has(t.toLowerCase()))
+  const room = Math.max(0, 80 - list.length)
+  const add = async (texts) => {
+    if (!texts.length) return
+    setState('adding')
+    await save([...texts.map((text) => ({ id: 'new', text, own: true, removed: false })), ...list])
+    setState('ready')
+  }
+  const busy = state !== 'ready'
+
+  return (
+    <div className="feat-ideas">
+      <div className="feat-ideas-head">
+        <b><Icon name="sparkle" size={16} />Suggested features</b>
+        {ideas && (
+          <div className="row-gap">
+            {open.length > 1 && room > 0 && <button type="button" className="btn sm" disabled={busy} onClick={() => add(open.slice(0, room))}><Icon name="plus" size={16} />Add all</button>}
+            <button type="button" className="btn sm" disabled={busy} onClick={() => fetchIdeas(true)}>
+              <Icon name="refresh" size={16} />{state === 'refresh' ? 'Refreshing…' : 'New ideas'}
+            </button>
+          </div>
+        )}
+      </div>
+      <p className="muted feat-note">AI suggestions based on your project’s domain, title and description. Click one to add it to your list.</p>
+      {state === 'load' && <p className="muted feat-note" aria-live="polite">Finding features that fit your project…</p>}
+      {state === 'error' && (
+        <p className="muted feat-note">{err} <button type="button" className="link-btn" onClick={() => fetchIdeas(false)}>Try again</button></p>
+      )}
+      {err && state !== 'error' && <div className="error">{err}</div>}
+      {ideas && (open.length
+        ? <ul className="idea-chips">
+          {open.map((t) => (
+            <li key={t}><button type="button" disabled={busy || room === 0} onClick={() => add([t])} title="Add this feature">
+              <Icon name="plus" size={14} />{t}
+            </button></li>
+          ))}
+        </ul>
+        : <p className="muted feat-note">All suggestions are in your list. Use “New ideas” for more.</p>)}
+    </div>
   )
 }
