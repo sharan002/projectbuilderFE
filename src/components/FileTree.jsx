@@ -73,7 +73,7 @@ export default function FileTree({ files, openPath, onOpen, onNewFile, changed, 
       </div>
       <div className="tree-body">
         {files.length === 0 ? (
-          <div className="muted small pad">Files will appear here as the AI writes them.</div>
+          <div className="muted small pad">Files will appear here as they are written.</div>
         ) : (
           <Folder
             node={tree}

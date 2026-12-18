@@ -61,7 +61,7 @@ export default function NewProjectForm({ onCreated, config }) {
       <form className="card form" onSubmit={submit}>
         <h1>What should we build?</h1>
         <p className="muted">
-          Describe the student's project in your own words, or paste a prompt. The AI writes the complete project,
+          Describe the student's project in your own words, or paste a prompt. The builder writes the complete project,
           checks it, and gives you a ZIP the student can run with only Docker installed.
         </p>
 
@@ -96,7 +96,7 @@ export default function NewProjectForm({ onCreated, config }) {
             <div className="row2">
               <label>
                 Project title
-                <input value={details.title} onChange={set('title')} placeholder="Leave empty and the AI will name it" />
+                <input value={details.title} onChange={set('title')} placeholder="Leave empty to name it automatically" />
               </label>
               <label>
                 Student name
@@ -109,7 +109,7 @@ export default function NewProjectForm({ onCreated, config }) {
                 list="stacks"
                 value={details.tech_stack}
                 onChange={set('tech_stack')}
-                placeholder="Leave empty and the AI will choose (or name it in your prompt)"
+                placeholder="Leave empty to choose automatically (or name it in your prompt)"
               />
               <datalist id="stacks">
                 {STACKS.map((s) => (
@@ -123,7 +123,7 @@ export default function NewProjectForm({ onCreated, config }) {
                 className={`chip ${details.tech_stack === '' ? 'on' : ''}`}
                 onClick={() => setDetails({ ...details, tech_stack: '' })}
               >
-                Let the AI choose
+                Choose automatically
               </button>
               {STACKS.map((s) => (
                 <button
@@ -137,7 +137,7 @@ export default function NewProjectForm({ onCreated, config }) {
               ))}
             </div>
             <div className="field">
-              <span>AI settings</span>
+              <span>Build settings</span>
               <RunOptions config={config} value={options} onChange={setOptions} disabled={busy} />
             </div>
           </div>

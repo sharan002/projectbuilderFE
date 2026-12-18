@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router-dom'
 import { counsellor } from '../api.js'
-import { DownloadLink, UploadButton, fmtDate, fmtSize } from '../lib/files.jsx'
+import { DownloadLink, fmtDate, fmtSize } from '../lib/files.jsx'
 import Icon from '../lib/Icons.jsx'
-import { REVIEWS, STATUS_TEXT } from '../lib/reviews.js'
+import { MOD_KEY, REVIEWS, statusText } from '../lib/reviews.js'
 import { useCanDownload } from './me.js'
 import PreviewModal from './PreviewModal.jsx'
 
@@ -18,7 +18,7 @@ export default function TeamPage() {
   useEffect(() => { load() }, [load])
 
   // Poll while something is being generated.
-  const busy = team && (team.builder_project?.busy ||
+  const busy = team && (team.builder_project?.busy || REVIEWS.some((r) => (team.reviews[r.key].preparing || []).length > 0) ||
     REVIEWS.some((r) => Object.entries(team.reviews[r.key].jobs || {}).some(([w, j]) => w !== 'project' && j?.status === 'running')))
   useEffect(() => {
     if (!busy) return
@@ -34,7 +34,7 @@ export default function TeamPage() {
   if (!REVIEWS.some((r) => r.key === key)) return <Navigate to={`/counsellor/teams/${teamId}`} replace />
 
   const remove = async () => {
-    if (!window.confirm(`Delete the team "${team.title}" and all its uploaded and generated files? Its builder project is kept.`)) return
+    if (!window.confirm(`Delete the team "${team.title}", its project and all its uploaded and generated files? The phone number can then register again.`)) return
     await counsellor.deleteTeam(teamId)
     navigate('/counsellor/teams')
   }
@@ -65,7 +65,7 @@ export default function TeamPage() {
               const st = team.reviews[r.key]
               return (
                 <NavLink key={r.key} to={`/counsellor/teams/${teamId}/${r.key}`} className={() => `tab${r.key === key ? ' active' : ''}`}>
-                  {r.label}<span className={`count ${PILL[st.status]}`}>{STATUS_TEXT[st.status]}</span>
+                  {r.label}<span className={`count ${PILL[st.status]}`}>{statusText(r.key, st)}{r.key === MOD_KEY && team.modifications?.count ? ` · ${team.modifications.count}` : ''}</span>
                 </NavLink>
               )
             })}
@@ -102,6 +102,12 @@ function ReviewPanel({ team, stageKey, setTeam, reload }) {
   const id = team.id
   const outputs = r.outputs || {}
   const inherited = !r.template && r.template_from
+  const isMod = stageKey === MOD_KEY
+  const accepted = isMod && r.request_status === 'accepted'
+  const mods = team.modifications || { count: 0, history: [] }
+  const canRelease = r.status === 'submitted'
+  const problems = r.problems || []
+  const preparing = r.preparing || []
   const canDownload = useCanDownload()
   const [preview, setPreview] = useState(null)
   const fileLinks = (slot, label) => <>
@@ -115,15 +121,29 @@ function ReviewPanel({ team, stageKey, setTeam, reload }) {
         <div>
           <h2>{stage.label}</h2>
           <p className="muted lead-in">
-            {r.status === 'open' && (r.unlocked ? 'The team has not submitted this review yet. You can still prepare files.' : r.locked_reason)}
-            {r.status === 'submitted' && `Submitted ${fmtDate(r.submitted_at)}. Generate the files, check them, then approve to release them to the team.`}
+            {isMod && `Modification requests from the team: ${mods.count}${mods.history?.length ? ` (${mods.history.length} released)` : ''}. `}
+            {r.status === 'open' && (isMod ? (r.unlocked ? 'No modification request is open right now.' : r.locked_reason) : r.unlocked ? 'The team has not submitted this review yet. You can still prepare files.' : r.locked_reason)}
+            {r.status === 'submitted' && !isMod && `Submitted ${fmtDate(r.submitted_at)}. Generate the files, check them, then approve to release them to the team.`}
+            {r.status === 'submitted' && isMod && (accepted
+              ? `Request #${r.request_no} accepted ${fmtDate(r.accepted_at)}${r.accepted_by ? ` by ${r.accepted_by}` : ''}. Update the project, check it, then release it to the team.`
+              : `Request #${r.request_no} sent ${fmtDate(r.submitted_at)}. Accept it to allow the project to be rebuilt, or send it back with a note.`)}
             {r.status === 'returned' && 'Sent back to the team. They will resubmit after making the change.'}
             {r.status === 'approved' && `Approved ${fmtDate(r.approved_at)}${r.approved_by ? ` by ${r.approved_by}` : ''}. The team can download the files.`}
             {!canDownload && ' Use Preview to check each file before approving.'}
           </p>
         </div>
-        <span className={`status ${PILL[r.status]}`}>{STATUS_TEXT[r.status]}</span>
+        <span className={`status ${PILL[r.status]}`}>{statusText(stageKey, r)}</span>
       </div>
+      {isMod && r.status === 'submitted' && (
+        <div className={`note${accepted ? ' ok' : ''}`}>
+          <b>Modification request #{r.request_no}</b>
+          {(r.request_added?.length > 0 || r.request_removed?.length > 0)
+            ? <p>{[r.request_added?.length && `Add: ${r.request_added.join(', ')}`, r.request_removed?.length && `Remove: ${r.request_removed.join(', ')}`].filter(Boolean).join(' · ')}</p>
+            : <p>No feature changes; see the team’s note.</p>}
+          {r.student_note && <p className="pre">“{r.student_note}”</p>}
+          {!accepted && <p className="muted small-text">Approve the request below: the project is then rebuilt and the updated files reach the team automatically. To refuse, write a note and send it back.</p>}
+        </div>
+      )}
 
       <h3 className="sub first">From the team</h3>
       <div className="kv">
@@ -139,7 +159,7 @@ function ReviewPanel({ team, stageKey, setTeam, reload }) {
         {r.student_note && <div><span>Note</span><span className="pre">{r.student_note}</span></div>}
       </div>
 
-      {stage.project && <ProjectCard team={team} stageKey={stageKey} act={act} busy={busy} reload={reload} />}
+      {stage.project && <ProjectCard team={team} stageKey={stageKey} act={act} busy={busy} reload={reload} locked={isMod && !accepted} />}
 
       <OutputCard what="ppt" label="Presentation" accept=".pptx" team={team} stageKey={stageKey} act={act} busy={busy}
         hint={stage.project && !outputs.zip ? 'Tip: build the project first, so the slides describe what was actually implemented.' : ''} />
@@ -156,29 +176,58 @@ function ReviewPanel({ team, stageKey, setTeam, reload }) {
         {err && <div className="error">{err}</div>}
         <div className="row-gap">
           {r.status !== 'approved' ? <>
-            <button className="btn primary" disabled={busy || !outputs.ppt || (stage.project && !outputs.zip)}
+            <button className="btn primary" disabled={busy || !canRelease}
               onClick={() => act(() => counsellor.approve(id, stageKey, note))}>
-              <Icon name="check" size={16} />Approve and release to team
+              <Icon name="check" size={16} />{isMod ? 'Approve request' : 'Approve'}
             </button>
             <button className="btn" disabled={busy || !note.trim()} onClick={() => act(() => counsellor.returnReview(id, stageKey, note))}>
               <Icon name="undo" size={16} />Send back to team
             </button>
-            {!outputs.ppt && <span className="muted small-text">Generate or upload the presentation{stage.project ? ' and attach the project ZIP' : ''} first.</span>}
+            {!canRelease && <span className="muted small-text">You can approve after the team submits.</span>}
+            <span className="muted small-text">Approving generates the {stage.project ? 'project, ' : ''}presentation{stage.report ? ' and report (if requested)' : ''} automatically.</span>
           </> : (
-            <button className="btn" disabled={busy} onClick={() => act(() => counsellor.reopen(id, stageKey))}>
-              <Icon name="undo" size={16} />Undo approval
-            </button>
+            <>
+              <button className="btn" disabled={busy || preparing.length > 0} onClick={() => act(() => counsellor.reopen(id, stageKey))}>
+                <Icon name="undo" size={16} />Undo approval
+              </button>
+              {problems.length > 0 && <button className="btn primary" disabled={busy} onClick={() => act(() => counsellor.retry(id, stageKey))}>
+                <Icon name="refresh" size={16} />Retry failed files
+              </button>}
+              {preparing.length > 0 && <span className="muted small-text">Generating: {preparing.map((w) => ({ zip: 'project', ppt: 'presentation', report: 'report' }[w])).join(', ')}…</span>}
+            </>
           )}
         </div>
       </div>
-      {preview && <PreviewModal teamId={id} stageKey={stageKey} slot={preview.slot} label={preview.label} onClose={() => setPreview(null)} />}
+      {isMod && mods.history?.length > 0 && <>
+        <h3 className="sub">Earlier modifications</h3>
+        <ul className="mod-history">
+          {[...mods.history].reverse().map((h) => (
+            <li key={h.n}>
+              <b>Request #{h.n}</b>
+              <small className="muted block">{[h.requested_at && `sent ${fmtDate(h.requested_at)}`, h.accepted_by && `accepted by ${h.accepted_by}`,
+                h.approved_at && `released ${fmtDate(h.approved_at)}`, h.project_version && `project v${h.project_version}`].filter(Boolean).join(' · ')}</small>
+              {(h.added?.length > 0 || h.removed?.length > 0) && <small className="block">{[h.added?.length && `Added: ${h.added.join(', ')}`, h.removed?.length && `Removed: ${h.removed.join(', ')}`].filter(Boolean).join(' · ')}</small>}
+              {h.note && <small className="block pre">“{h.note}”</small>}
+              <span className="row-gap">
+                {Object.keys(h.outputs || {}).map((w) => (
+                  <button key={w} className="link-btn" onClick={() => setPreview({ slot: w, label: `Request #${h.n}: ${w === 'zip' ? 'project' : w === 'ppt' ? 'presentation' : 'report'}`, n: h.n })}>
+                    Preview {w === 'zip' ? 'project' : w === 'ppt' ? 'presentation' : 'report'}
+                  </button>
+                ))}
+                {canDownload && Object.keys(h.outputs || {}).map((w) => <a key={`d${w}`} href={counsellor.historyFileUrl(id, h.n, w)}>Download {w}</a>)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </>}
+      {preview && <PreviewModal teamId={id} stageKey={stageKey} slot={preview.slot} label={preview.label} historyN={preview.n} onClose={() => setPreview(null)} />}
     </section>
   )
 }
 
 function JobLine({ job, label }) {
   if (!job) return null
-  if (job.status === 'running') return <p className="job running"><span className="spin" />Generating the {label.toLowerCase()}… this usually takes 1–4 minutes.</p>
+  if (job.status === 'running') return <p className="job running"><span className="spin" />{job.progress ? `${job.progress}…` : `Generating the ${label.toLowerCase()}…`} {label === 'Report' ? 'A full report takes about 3–8 minutes.' : 'This usually takes 1–4 minutes.'}</p>
   if (job.status === 'failed') return <p className="job failed"><Icon name="alert" size={16} />{job.error || 'Generation failed.'}</p>
   return null
 }
@@ -214,14 +263,12 @@ function OutputCard({ what, label, accept, team, stageKey, act, busy, hint }) {
             <button className={`btn sm${file ? '' : ' primary'}`} disabled={busy || running} onClick={() => (file ? setOpen(!open) : generate())}>
               <Icon name={file ? 'refresh' : 'sparkle'} size={16} />{file ? 'Regenerate' : 'Generate'}
             </button>
-            <UploadButton accept={accept} has label="Upload edited" primary={false} disabled={running}
-              onPick={(f) => act(() => counsellor.uploadOutput(team.id, stageKey, what, f))} />
           </>}
         </div>
       </div>
       <JobLine job={job} label={label} />
       {!approved && !file && !running && (
-        <button className="link-btn" onClick={() => setOpen(!open)}>{open ? 'Hide instructions' : 'Add instructions for the AI'}</button>
+        <button className="link-btn" onClick={() => setOpen(!open)}>{open ? 'Hide instructions' : 'Add instructions'}</button>
       )}
       {open && !approved && (
         <div className="instr">
@@ -235,7 +282,7 @@ function OutputCard({ what, label, accept, team, stageKey, act, busy, hint }) {
   )
 }
 
-function ProjectCard({ team, stageKey, act, busy, reload }) {
+function ProjectCard({ team, stageKey, act, busy, reload, locked }) {
   const r = team.reviews[stageKey]
   const file = (r.outputs || {}).zip
   const job = (r.jobs || {}).project
@@ -265,7 +312,7 @@ function ProjectCard({ team, stageKey, act, busy, reload }) {
   })
   const modeText = plan && {
     copy: `Copies “${plan.base?.title}” (v${plan.base?.version}) into a separate project for this team, then customises it.`,
-    new: 'There is no built project to start from, so the AI builds a new project from the description and features.',
+    new: 'There is no built project to start from, so a new project is built from the description and features.',
     update: `Updates the team’s project “${plan.project?.title}” (now v${plan.project?.version}).`,
   }[plan.mode]
 
@@ -276,31 +323,32 @@ function ProjectCard({ team, stageKey, act, busy, reload }) {
         <div>
           <b>Complete project (ZIP)</b>
           <small>{file ? `${file.name} · ${fmtSize(file.size)} · version ${r.project_version ?? '?'} · ${fmtDate(file.at)}`
-            : project ? `Team project v${project.version}${running ? ' · AI is working…' : ''}` : 'No project for this team yet'}</small>
+            : project ? `Team project v${project.version}${running ? ' · building…' : ''}` : 'No project for this team yet'}</small>
         </div>
         <div className="acts">
           {file && <button className="btn sm" onClick={() => setShowPreview(true)}><Icon name="eye" size={16} />Preview</button>}
           {file && canDownload && <DownloadLink href={counsellor.fileUrl(team.id, stageKey, 'zip')} label="Download" />}
           {project && <Link className="btn sm" to={`/counsellor/builder/${project.id}`}><Icon name="external" size={16} />Open in builder</Link>}
           {!approved && <>
-            <button className={`btn sm${file ? '' : ' primary'}`} disabled={busy || running} onClick={openPlan}>
-              <Icon name="sparkle" size={16} />{project ? 'Update project' : 'Generate project'}
+            <button className={`btn sm${file ? '' : ' primary'}`} disabled={busy || running || locked} onClick={openPlan}
+              title={locked ? 'Accept the modification request first' : undefined}>
+              <Icon name="code" size={16} />{project ? 'Update project' : 'Generate project'}
             </button>
             {project && project.version > 0 && (
               <button className="btn sm" disabled={busy || running} onClick={() => act(() => counsellor.attachVersion(team.id, stageKey))}
                 title="Use the project's latest version as this review's ZIP">Attach v{project.version}</button>
             )}
-            <UploadButton accept=".zip" has label="Upload ZIP" primary={false} onPick={(f) => act(() => counsellor.uploadOutput(team.id, stageKey, 'zip', f))} />
           </>}
         </div>
       </div>
-      {running && <p className="job running"><span className="spin" />The AI is building in the project builder. A build takes 5–20 minutes; the ZIP is attached here when it finishes. <Link to={`/counsellor/builder/${project.id}`}>Watch it live</Link></p>}
+      {locked && !running && <p className="muted small-text">The project can be rebuilt after you accept the team’s modification request.</p>}
+      {running && <p className="job running"><span className="spin" />The project is being built in the project builder. A build takes 5–20 minutes; the ZIP is attached here when it finishes. <Link to={`/counsellor/builder/${project.id}`}>Watch it live</Link></p>}
       {!running && job?.status === 'failed' && <p className="job failed"><Icon name="alert" size={16} />{job.error}</p>}
       {err && <div className="error">{err}</div>}
       {plan && (
         <div className="instr">
           <p className="muted small-text">{modeText}</p>
-          <label htmlFor="proj-instr">Instructions for the AI (edit if needed)</label>
+          <label htmlFor="proj-instr">Build instructions (edit if needed)</label>
           <textarea id="proj-instr" rows="10" value={instruction} onChange={(e) => setInstruction(e.target.value)} />
           <div className="row-gap">
             <button className="btn sm primary" disabled={busy || instruction.trim().length < 5} onClick={start}><Icon name="sparkle" size={16} />Start</button>
@@ -375,7 +423,7 @@ function EditDetails({ team, setTeam, done }) {
     <form className="aside-form" onSubmit={save}>
       <label>Title<input value={f.title} onChange={set('title')} required minLength={3} /></label>
       <label>Description<textarea rows="5" value={f.description} onChange={set('description')} required minLength={10} /></label>
-      <label>Tech stack<input value={f.tech_stack} onChange={set('tech_stack')} placeholder="Leave empty to let the AI choose" /></label>
+      <label>Tech stack<input value={f.tech_stack} onChange={set('tech_stack')} placeholder="Leave empty to choose automatically" /></label>
       <label>College<input value={f.college} onChange={set('college')} /></label>
       <label>Degree<input value={f.degree} onChange={set('degree')} maxLength={80} /></label>
       <label>Department<input value={f.department} onChange={set('department')} /></label>

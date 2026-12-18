@@ -6,9 +6,29 @@ export const REVIEWS = [
     send: ['PPT template', 'report template (optional)'], get: ['the presentation', 'a report (optional)'] },
   { key: 'second', label: 'Second Review', short: 'Second',
     send: ['your feature list'], get: ['the presentation', 'the complete project (ZIP)', 'a report (optional)'] },
-  { key: 'third', label: 'Third Review', short: 'Third',
-    send: ['any new features'], get: ['the presentation', 'the final project (ZIP)', 'a report (optional)'] },
+  { key: 'third', label: 'Modifications', short: 'Mods',
+    send: ['the features to add or remove, and a note (as many times as you need)'],
+    get: ['the updated project (ZIP) after your counsellor approves each request', 'an updated presentation and report (optional)'] },
 ]
+
+// The Modifications stage (stored as "third"): requests the team sends after the Second Review.
+export const MOD_KEY = 'third'
+export function modStatus(r) {
+  if (!r) return ''
+  if (r.status === 'submitted') return r.request_status === 'accepted' ? 'Approved · updating' : 'Waiting for approval'
+  if (r.status === 'returned') return 'Changes requested'
+  if (r.status === 'approved') return (r.preparing || []).length ? 'Approved · preparing files' : 'Released'
+  return r.unlocked ? 'Optional' : 'Locked'
+}
+/** Short status for narrow places (the portal's sidebar). */
+export function modShort(r) {
+  if (!r) return ''
+  if (r.status === 'submitted') return 'Sent'
+  if (r.status === 'returned') return 'Changes'
+  if (r.status === 'approved') return (r.preparing || []).length ? 'Preparing' : 'Released'
+  return r.unlocked ? 'Optional' : 'Locked'
+}
+export const statusText = (key, r) => (key === MOD_KEY ? modStatus(r) : STATUS_TEXT[r?.status || 'open'])
 export const REVIEW = Object.fromEntries(REVIEWS.map((r) => [r.key, r]))
 
 export const listText = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1])

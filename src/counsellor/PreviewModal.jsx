@@ -4,15 +4,16 @@ import { fmtDate, fmtSize } from '../lib/files.jsx'
 import Icon from '../lib/Icons.jsx'
 
 /** Shows a review file's contents (slides, report outline, project files) without downloading it. */
-export default function PreviewModal({ teamId, stageKey, slot, label, onClose }) {
+export default function PreviewModal({ teamId, stageKey, slot, label, onClose, historyN }) {
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
   useEffect(() => {
-    counsellor.preview(teamId, stageKey, slot).then(setData).catch((e) => setErr(e.message))
+    const load = historyN ? counsellor.historyPreview(teamId, historyN, slot) : counsellor.preview(teamId, stageKey, slot)
+    load.then(setData).catch((e) => setErr(e.message))
     const onKey = (e) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [teamId, stageKey, slot, onClose])
+  }, [teamId, stageKey, slot, onClose, historyN])
 
   return (
     <div className="pv-backdrop" onClick={onClose}>

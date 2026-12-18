@@ -132,7 +132,7 @@ export default function ChatPanel({
             return (
               <div key={m.id} className="msg assistant">
                 <div className="msg-label">
-                  AI {m.version ? <span className="tag">v{m.version}</span> : null}
+                  Builder {m.version ? <span className="tag">v{m.version}</span> : null}
                   {m.version ? (
                     <>
                       {canDownload && (
@@ -155,7 +155,7 @@ export default function ChatPanel({
           if (m.role === 'answer' || m.role === 'plan')
             return (
               <div key={m.id} className="msg answer">
-                <div className="msg-label">AI</div>
+                <div className="msg-label">Builder</div>
                 <Md>{m.content}</Md>
               </div>
             )
@@ -176,7 +176,7 @@ export default function ChatPanel({
       <form className="composer" onSubmit={send}>
         {busy ? (
           <div className="composer-busy">
-            <span className="spinner" /> AI is working on this project…
+            <span className="spinner" /> Working on this project…
             <button type="button" className="btn small danger" onClick={onCancel}>
               Stop
             </button>

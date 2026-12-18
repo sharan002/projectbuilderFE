@@ -52,7 +52,7 @@ export default function RunOptions({ config, value, onChange, disabled }) {
         ))}
       </select>
       {config.web_tools && (
-        <label className="toggle" title="Let Claude search the web and read docs pages (extra cost per search)">
+        <label className="toggle" title="Allow web search for current package versions and docs (extra cost per search)">
           <input type="checkbox" checked={value.web} disabled={disabled} onChange={(e) => set('web', e.target.checked)} />
           Web search
         </label>

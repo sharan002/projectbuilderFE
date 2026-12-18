@@ -96,7 +96,7 @@ export default function ActivityLog({ runId, live, onEvent, defaultOpen }) {
   if (!open) {
     return (
       <button className="link small activity-toggle" onClick={() => setOpen(true)}>
-        ▸ Show AI activity
+        ▸ Show build activity
       </button>
     )
   }
@@ -112,7 +112,7 @@ export default function ActivityLog({ runId, live, onEvent, defaultOpen }) {
     <div className={`activity ${live && !finished ? 'live' : ''}`}>
       <div className="activity-head">
         <button className="link small" onClick={() => setOpen(false)}>
-          ▾ AI activity
+          ▾ Build activity
         </button>
         <span className="muted small" title="Input tokens include cached reads, which cost far less than fresh input.">
           {filesTouched ? `${filesTouched} files changed` : ''}

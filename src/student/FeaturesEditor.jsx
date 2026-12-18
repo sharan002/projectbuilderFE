@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { student } from '../api.js'
 import Icon from '../lib/Icons.jsx'
 
-// One feature list for the whole project, used by the Features page and the second and third reviews.
+// One feature list for the whole project, used by the Features page, the Second Review and Modifications.
 export default function FeaturesEditor({ team, setTeam }) {
   const list = team.features
   const editable = team.features_editable
@@ -32,8 +32,8 @@ export default function FeaturesEditor({ team, setTeam }) {
     <section className="feat">
       <p className="muted feat-note">
         Everything the finished project will include. {editable
-          ? 'Remove what you don’t need, or add your own. The project for the second and third reviews is built from this list.'
-          : 'The list is locked while your counsellor prepares the current review. It opens again for the Third Review.'}
+          ? 'Remove what you don’t need, or add your own. Your project is built from this list for the Second Review, and rebuilt from it for each approved modification.'
+          : 'The list is locked while your counsellor prepares the current review or modification. It opens again when you prepare a modification request.'}
       </p>
       {team.own && list.length === 0 && (
         <p className="feat-hint">Your project isn’t one of our listed projects, so the list starts empty. Add the features your project should have{editable ? ', or pick from the suggestions below' : ''}.</p>
@@ -75,7 +75,7 @@ export default function FeaturesEditor({ team, setTeam }) {
   )
 }
 
-// AI feature ideas from the project's domain, title and description. Click one to add it.
+// Feature ideas from the project's domain, title and description. Click one to add it.
 function FeatureIdeas({ list, save }) {
   const [ideas, setIdeas] = useState(null)
   const [state, setState] = useState('load') // load | ready | refresh | adding | error
@@ -109,7 +109,7 @@ function FeatureIdeas({ list, save }) {
   return (
     <div className="feat-ideas">
       <div className="feat-ideas-head">
-        <b><Icon name="sparkle" size={16} />Suggested features</b>
+        <b><Icon name="list" size={16} />Suggested features</b>
         {ideas && (
           <div className="row-gap">
             {open.length > 1 && room > 0 && <button type="button" className="btn sm" disabled={busy} onClick={() => add(open.slice(0, room))}><Icon name="plus" size={16} />Add all</button>}
@@ -119,7 +119,7 @@ function FeatureIdeas({ list, save }) {
           </div>
         )}
       </div>
-      <p className="muted feat-note">AI suggestions based on your project’s domain, title and description. Click one to add it to your list.</p>
+      <p className="muted feat-note">Suggestions based on your project’s domain, title and description. Click one to add it to your list.</p>
       {state === 'load' && <p className="muted feat-note" aria-live="polite">Finding features that fit your project…</p>}
       {state === 'error' && (
         <p className="muted feat-note">{err} <button type="button" className="link-btn" onClick={() => fetchIdeas(false)}>Try again</button></p>

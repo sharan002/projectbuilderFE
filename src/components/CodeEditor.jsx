@@ -80,7 +80,7 @@ export default function CodeEditor({ projectId, path, reloadKey, readOnly, onSav
           {dirty ? ' ●' : ''}
         </span>
         <span className="editor-actions">
-          {readOnly && <span className="muted small">read-only while the AI works</span>}
+          {readOnly && <span className="muted small">read-only while a build is running</span>}
           {!readOnly && (
             <>
               <button className="link small danger" onClick={remove}>

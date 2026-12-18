@@ -5,7 +5,7 @@ import NewProjectForm from '../components/NewProjectForm.jsx'
 import ProjectView from '../components/ProjectView.jsx'
 import Sidebar from '../components/Sidebar.jsx'
 
-// The AI project builder: build a project from a brief, chat to change it, download ZIPs.
+// The project builder: build a project from a brief, chat to change it, download ZIPs.
 export default function Builder() {
   return (
     <Routes>
@@ -56,7 +56,7 @@ function BuilderLayout() {
         <main className="b-main">
           {config && !config.api_key_configured && (
             <div className="banner warn">
-              ANTHROPIC_API_KEY is not set on the server. Add it to the <code>.env</code> file and restart with{' '}
+              The build service key is not set on the server. Add it to the <code>.env</code> file and restart with{' '}
               <code>docker compose up -d</code>.
             </div>
           )}

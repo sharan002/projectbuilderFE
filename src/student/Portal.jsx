@@ -3,7 +3,10 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation, useParams } from '
 import { student } from '../api.js'
 import { DownloadLink, UploadButton, fmtDate, fmtSize } from '../lib/files.jsx'
 import Icon, { Brand } from '../lib/Icons.jsx'
-import { OUTPUT_LABEL, REVIEW, STATUS_TEXT } from '../lib/reviews.js'
+import { MOD_KEY, OUTPUT_LABEL, REVIEW, STATUS_TEXT, modShort, modStatus } from '../lib/reviews.js'
+
+const WHAT = { ppt: 'presentation', report: 'report', zip: 'project' }
+const listWhat = (ws) => ws.map((w) => WHAT[w]).join(', ').replace(/, ([^,]*)$/, ' and $1')
 import FeaturesEditor from './FeaturesEditor.jsx'
 
 const navCls = (extra) => ({ isActive }) => `nav${isActive ? ' active' : ''}${extra ? ' ' + extra : ''}`
@@ -12,9 +15,20 @@ function upNext(t) {
   if (!t.confirmed) return { title: 'Confirm your project', hint: 'Check the title and description, then confirm. After that the topic is locked.', to: '/portal/project' }
   for (const st of t.stages) {
     const r = t.reviews[st.key]
-    if (r.status === 'approved') continue
     const to = `/portal/review/${st.key}`
-    if (r.status === 'submitted') return { title: st.label, hint: 'Submitted. Your counsellor is preparing your files and will approve them.', to }
+    if (r.status === 'approved' && r.preparing?.length) {
+      return { title: `${st.label}: approved`, hint: `Your ${listWhat(r.preparing)} ${r.preparing.length > 1 ? 'are' : 'is'} being prepared. ${r.delayed ? 'This is taking a little longer than usual; your counsellor has been notified.' : 'They appear in Downloads automatically.'}`, to: `${to}/downloads` }
+    }
+    if (st.key === MOD_KEY) {
+      if (r.status === 'submitted') return r.request_status === 'accepted'
+        ? { title: 'Modification approved', hint: 'Your counsellor approved your request and your project is being updated. The files appear here once they are released.', to }
+        : { title: 'Modification request sent', hint: 'Your counsellor will check your request. The project is updated only after they approve it.', to }
+      if (r.status === 'returned') return { title: 'Modifications', hint: 'Your counsellor asked for a change to your request. Open it to see the note.', to }
+      if (r.status === 'approved') return { title: 'Modification released', hint: 'Your updated files are in Downloads. Need more changes? Send another request.', to }
+      return { title: 'All reviews approved', hint: 'Every file is in Downloads. Need changes to your project? Send a modification request.', to }
+    }
+    if (r.status === 'approved') continue
+    if (r.status === 'submitted') return { title: st.label, hint: 'Submitted. Once your counsellor approves it, your files are prepared and appear in Downloads.', to }
     if (r.status === 'returned') return { title: st.label, hint: 'Your counsellor asked for a change. Open the review to see the note.', to }
     return { title: st.label, hint: st.features ? 'Check your features, then submit this review.' : 'Upload your college’s PPT template and submit.', to }
   }
@@ -26,10 +40,11 @@ export default function Portal({ team, setTeam, onLogout }) {
   const [menu, setMenu] = useState(false)
   useEffect(() => setMenu(false), [pathname])
   // pick up approvals while the page is open
+  const waitingForFiles = team.stages.some((s) => team.reviews[s.key].preparing?.length > 0)
   useEffect(() => {
-    const t = setInterval(() => student.me().then(setTeam).catch(() => {}), 30000)
+    const t = setInterval(() => student.me().then(setTeam).catch(() => {}), waitingForFiles ? 10000 : 30000)
     return () => clearInterval(t)
-  }, [setTeam])
+  }, [setTeam, waitingForFiles])
 
   const name = team.members[0]?.name || 'Student'
   const next = upNext(team)
@@ -63,7 +78,7 @@ export default function Portal({ team, setTeam, onLogout }) {
               <NavLink key={st.key} to={`/portal/review/${st.key}`} className={navCls(r.status === 'approved' && 'is-done')}>
                 <Icon name={r.status === 'approved' ? 'check' : r.unlocked ? 'slides' : 'lock'} />
                 <span>{st.label}</span>
-                <em className={r.status === 'returned' ? 'warn' : ''}>{r.unlocked || r.status !== 'open' ? STATUS_TEXT[r.status] : 'Locked'}</em>
+                <em className={r.status === 'returned' ? 'warn' : ''}>{st.key === MOD_KEY ? `${modShort(r)}${team.modifications?.count ? ` · ${team.modifications.count}` : ''}` : r.unlocked || r.status !== 'open' ? STATUS_TEXT[r.status] : 'Locked'}</em>
               </NavLink>
             )
           })}
@@ -94,7 +109,8 @@ export default function Portal({ team, setTeam, onLogout }) {
             {team.stages.map((st, i) => {
               const r = team.reviews[st.key]
               const cls = r.status === 'approved' ? 'done' : r.status === 'submitted' ? 'sent' : r.status === 'returned' ? 'cur' : i === firstOpen && team.confirmed ? 'cur' : ''
-              const sub = r.status === 'approved' ? 'Files ready' : r.status === 'submitted' ? 'Being prepared' : r.status === 'returned' ? 'Changes requested' : r.unlocked ? 'Submit now' : 'Locked'
+              const sub = st.key === MOD_KEY ? modStatus(r)
+                : r.status === 'approved' ? (r.preparing?.length ? 'Preparing files' : 'Files ready') : r.status === 'submitted' ? 'Waiting for approval' : r.status === 'returned' ? 'Changes requested' : r.unlocked ? 'Submit now' : 'Locked'
               return (
                 <Link key={st.key} to={`/portal/review/${st.key}`} className={cls}>
                   <i /><b>{st.label.replace(' Review', '')}</b><small>{sub}</small>
@@ -263,8 +279,10 @@ function DownloadsTab({ team }) {
             <li key={st.key} className={outs.length ? 'ready' : ''}>
               <div>
                 <b>{st.label}</b>
-                <small>{outs.length
-                  ? `${outs.map(([w, f]) => `${OUTPUT_LABEL[w]}, ${fmtSize(f.size)}`).join(' · ')} · approved ${fmtDate(r.approved_at)}`
+                <small>{outs.length || r.preparing?.length
+                  ? [outs.map(([w, f]) => `${OUTPUT_LABEL[w]}, ${fmtSize(f.size)}`).join(' · '),
+                    r.preparing?.length ? `${listWhat(r.preparing)} being prepared` : '', `approved ${fmtDate(r.approved_at)}`].filter(Boolean).join(' · ')
+                  : st.key === MOD_KEY ? (r.status === 'open' ? (r.unlocked ? 'No modification request open · send one when you need changes' : 'Opens after the Second Review') : modStatus(r))
                   : STATUS_TEXT[r.status] + (r.status === 'open' ? (r.unlocked ? ' · submit the review first' : ' · locked') : '')}</small>
               </div>
               <div className="acts">
@@ -275,7 +293,34 @@ function DownloadsTab({ team }) {
           )
         })}
       </ul>
+      {team.modifications?.history?.length > 0 && <>
+        <h3 className="sub">Earlier modifications</h3>
+        <ModHistory team={team} />
+      </>}
     </div>
+  )
+}
+
+function ModHistory({ team }) {
+  return (
+    <ul className="dl-list">
+      {[...team.modifications.history].reverse().map((h) => {
+        const outs = Object.entries(h.outputs || {})
+        return (
+          <li key={h.n} className={outs.length ? 'ready' : ''}>
+            <div>
+              <b>Modification request #{h.n}</b>
+              <small>{[h.requested_at && `sent ${fmtDate(h.requested_at)}`, h.approved_at && `released ${fmtDate(h.approved_at)}`,
+                h.added?.length && `added: ${h.added.join(', ')}`, h.removed?.length && `removed: ${h.removed.join(', ')}`].filter(Boolean).join(' · ')}</small>
+              {h.note && <small>“{h.note}”</small>}
+            </div>
+            <div className="acts">
+              {outs.map(([w]) => <DownloadLink key={w} href={student.historyFileUrl(h.n, w)} label={OUTPUT_LABEL[w]} primary={w === 'zip'} />)}
+            </div>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -328,9 +373,15 @@ function ReviewTab({ team, setTeam, stage, prev, next, tab }) {
   const base = `/portal/review/${stage.key}`
   const tabCls = ({ isActive }) => `tab${isActive ? ' active' : ''}`
   const outs = Object.entries(r.outputs || {})
-  const pill = { open: ['warn', r.unlocked ? 'To do' : 'Locked'], submitted: ['', 'Waiting for approval'], returned: ['warn', 'Changes requested'], approved: ['ok', 'Approved'] }[r.status]
+  const isMod = stage.key === MOD_KEY
+  const pill = isMod
+    ? [{ approved: 'ok', returned: 'warn', submitted: r.request_status === 'accepted' ? 'ok' : '' }[r.status] || '', modStatus(r)]
+    : { open: ['warn', r.unlocked ? 'To do' : 'Locked'], submitted: ['', 'Waiting for approval'], returned: ['warn', 'Changes requested'], approved: ['ok', 'Approved'] }[r.status]
   const info = REVIEW[stage.key]
   const hasTemplate = !!(r.template || r.template_from)
+  const mods = team.modifications || { count: 0, history: [] }
+  const pendingChange = isMod && ((r.pending_added || []).length > 0 || (r.pending_removed || []).length > 0)
+  const canSend = isMod ? (pendingChange || note.trim().length >= 5) : hasTemplate
 
   const submit = async () => {
     if (note !== (r.student_note || '')) await student.updateReview(stage.key, { student_note: note })
@@ -343,7 +394,10 @@ function ReviewTab({ team, setTeam, stage, prev, next, tab }) {
       <div className="pane-head">
         <div>
           <h2>{stage.label}</h2>
-          <p className="muted lead-in">You send {info.send.join(', ')}. You get {info.get.join(', ')}, after your counsellor approves.</p>
+          <p className="muted lead-in">{isMod
+            ? 'Need changes after your Second Review? Add or remove features and describe what you need. Your counsellor approves each request before your project is rebuilt; the updated files appear in Downloads after release.'
+            : `You send ${info.send.join(', ')}. You get ${info.get.join(', ')}, after your counsellor approves.`}</p>
+          {isMod && <p className="muted small-text">Modification requests sent: <b>{mods.count}</b>{mods.history?.length ? ` · released: ${mods.history.length}` : ''}</p>}
         </div>
         <span className={`status ${pill[0]}`}>{pill[1]}</span>
       </div>
@@ -368,11 +422,42 @@ function ReviewTab({ team, setTeam, stage, prev, next, tab }) {
           {r.status === 'returned' && r.counsellor_note && (
             <div className="note warn"><b>Your counsellor asked for a change</b><p>{r.counsellor_note}</p></div>
           )}
-          {r.status === 'submitted' && (
-            <div className="note"><b>Submitted {fmtDate(r.submitted_at)}</b><p>Your counsellor is preparing the files. You can download them here once the review is approved.</p></div>
+          {r.status === 'submitted' && !isMod && (
+            <div className="note"><b>Submitted {fmtDate(r.submitted_at)}</b><p>Waiting for your counsellor’s approval. Your files are prepared as soon as they approve, and appear in Downloads.</p></div>
           )}
+          {r.status === 'submitted' && isMod && (r.request_status === 'accepted' ? (
+            <div className="note ok"><b>Request #{r.request_no} approved {fmtDate(r.accepted_at)}</b><p>{r.counsellor_note || 'Your project is being updated. The new files appear in Downloads once they are released.'}</p></div>
+          ) : (
+            <div className="note"><b>Request #{r.request_no} sent {fmtDate(r.submitted_at)}</b><p>Your counsellor will check the request. Your project is rebuilt only after they approve it.</p></div>
+          ))}
           {r.status === 'approved' && (
-            <div className="note ok"><b>Approved {fmtDate(r.approved_at)}</b><p>{r.counsellor_note || 'Your files are ready in Downloads.'}</p></div>
+            <div className="note ok"><b>{isMod ? `Request #${r.request_no} approved` : 'Approved'} {fmtDate(r.approved_at)}</b>
+              <p>{r.preparing?.length
+                ? `Your ${listWhat(r.preparing)} ${r.preparing.length > 1 ? 'are' : 'is'} being prepared and will appear in Downloads automatically.${r.delayed ? ' It is taking a little longer than usual; your counsellor has been notified.' : ''}`
+                : 'Your files are ready in Downloads.'}</p>
+              {r.counsellor_note && <p>{r.counsellor_note}</p>}</div>
+          )}
+          {isMod && r.status === 'approved' && (
+            <div className="row-gap">
+              <button className="btn primary" disabled={busy || r.preparing?.length > 0} onClick={() => act(() => student.newModification())}>
+                <Icon name="plus" size={16} />Request another modification
+              </button>
+            </div>
+          )}
+          {isMod && r.status !== 'approved' && (
+            <div className="slot">
+              <div className="ic"><Icon name="list" /></div>
+              <div>
+                <b>{r.status === 'submitted' ? 'This request' : 'Changes in this request'}</b>
+                {(() => {
+                  const add = r.status === 'submitted' ? r.request_added : r.pending_added
+                  const rem = r.status === 'submitted' ? r.request_removed : r.pending_removed
+                  return (add?.length || rem?.length)
+                    ? <small>{[add?.length && `Add: ${add.join(', ')}`, rem?.length && `Remove: ${rem.join(', ')}`].filter(Boolean).join(' · ')}</small>
+                    : <small>No feature changes yet. <Link to={`${base}/features`}>Add or remove features</Link>, or describe the change in the note below.</small>
+                })()}
+              </div>
+            </div>
           )}
           <TemplateSlot label="College PPT template" hint="Your college’s letterhead or pre-filled template, as .pptx"
             accept=".pptx" file={r.template} inherited={r.template_from} editable={r.editable}
@@ -392,34 +477,42 @@ function ReviewTab({ team, setTeam, stage, prev, next, tab }) {
                 onRemove={() => act(() => student.removeReviewFile(stage.key, 'report_template'))} />
             )}
           </>}
-          {stage.features && (
+          {stage.features && !isMod && (
             <p className="feat-hint">
               {team.features.filter((f) => !f.removed).length} features will go into your project.{' '}
               <Link to={`${base}/features`}>{r.editable ? 'Review or add features' : 'See the features'}</Link>
             </p>
           )}
           <div className="note-field">
-            <label htmlFor={`note-${stage.key}`}>Note for your counsellor <span className="opt">Optional</span></label>
-            <textarea id={`note-${stage.key}`} rows="3" disabled={!r.editable} value={note} maxLength={3000}
-              placeholder="Anything your guide asked for in this review, slide count, sections to include…"
+            <label htmlFor={`note-${stage.key}`}>{isMod ? 'Describe the modification you need' : 'Note for your counsellor'} <span className="opt">{isMod ? (pendingChange ? 'Optional' : 'Required') : 'Optional'}</span></label>
+            <textarea id={`note-${stage.key}`} rows={isMod ? 4 : 3} disabled={!r.editable} value={note} maxLength={3000}
+              placeholder={isMod ? 'For example: add an admin page to export reports as Excel, and change the login page colours to the college theme.' : 'Anything your guide asked for in this review, slide count, sections to include…'}
               onChange={(e) => setNote(e.target.value)}
               onBlur={() => r.editable && note !== (r.student_note || '') && act(() => student.updateReview(stage.key, { student_note: note }))} />
           </div>
           {err && <div className="error">{err}</div>}
           {r.editable && (
             <div className="row-gap">
-              <button className="btn primary" disabled={busy || !hasTemplate} onClick={() => act(submit)}>
-                <Icon name="send" size={16} />{r.status === 'returned' ? 'Submit again' : 'Submit for approval'}
+              <button className="btn primary" disabled={busy || !canSend} onClick={() => act(submit)}>
+                <Icon name="send" size={16} />{isMod ? (r.status === 'returned' ? 'Send request again' : 'Send modification request') : r.status === 'returned' ? 'Submit again' : 'Submit for approval'}
               </button>
-              {!hasTemplate && <span className="muted small-text">Upload your PPT template first.</span>}
+              {!hasTemplate && !isMod && <span className="muted small-text">Upload your PPT template first.</span>}
+              {isMod && !canSend && <span className="muted small-text">Add or remove a feature, or describe the change you need.</span>}
             </div>
           )}
         </>}
 
         {tab === 'features' && <FeaturesEditor team={team} setTeam={setTeam} />}
 
+        {tab === 'downloads' && r.preparing?.length > 0 && r.preparing.map((w) => (
+          <div className="slot preparing" key={`p-${w}`}>
+            <div className="ic"><Icon name="clock" /></div>
+            <div><b><span className="spin" />{OUTPUT_LABEL[w]}</b>
+              <small>{r.delayed ? 'Taking a little longer than usual. Your counsellor has been notified.' : w === 'zip' ? 'Your project is being built. This can take up to 20 minutes.' : 'Being prepared. It appears here automatically.'}</small></div>
+          </div>
+        ))}
         {tab === 'downloads' && (
-          outs.length ? outs.map(([w, f]) => (
+          outs.length || r.preparing?.length ? outs.map(([w, f]) => (
             <div className="slot ready" key={w}>
               <div className="ic"><Icon name="download" /></div>
               <div><b>{f.name}</b><small>{OUTPUT_LABEL[w]} · {fmtSize(f.size)}</small></div>
@@ -432,6 +525,10 @@ function ReviewTab({ team, setTeam, stage, prev, next, tab }) {
             </div>
           )
         )}
+        {tab === 'downloads' && isMod && mods.history?.length > 0 && <>
+          <h3 className="sub">Earlier modifications</h3>
+          <ModHistory team={team} />
+        </>}
       </>}
 
       {next && <div className="next"><Link to={`/portal/review/${next.key}`} className="btn">Next: {next.label}<Icon name="arrowRight" size={16} /></Link></div>}

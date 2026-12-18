@@ -42,7 +42,7 @@ const upload = (path, file) => {
   return request('POST', path, undefined, { form })
 }
 
-/** A random id for this browser, kept in localStorage: AI project suggestions are counted per browser
+/** A random id for this browser, kept in localStorage: project suggestions are counted per browser
  *  (students of one college share an IP address). */
 let memoryClientId = ''
 function clientId() {
@@ -64,7 +64,7 @@ const asClient = () => ({ headers: { 'X-Client-Id': clientId() } })
 /** Student portal (team signed in with its phone number). */
 export const student = {
   catalog: () => request('GET', '/catalog'),
-  /** AI project ideas from any of { domain, degree, department, description, interests } (a domain, department or
+  /** Project ideas from any of { domain, degree, department, description, interests } (a domain, department or
    *  description is needed), plus exclude: [titles already shown]
    *  -> { ideas: [{ title, intro, domain }], used, limit, reset_at }. A browser gets `limit` ideas per window. */
   projectIdeas: (body) => request('POST', '/catalog/ideas', body, asClient()),
@@ -72,7 +72,7 @@ export const student = {
   ideasQuota: () => request('GET', '/catalog/ideas/quota', undefined, asClient()),
   /** -> { max_papers, max_upload_mb } for base papers attached while registering */
   limits: () => request('GET', '/catalog/limits'),
-  /** AI feature ideas for the signed-in team's project -> { suggestions: [text] } */
+  /** Feature ideas for the signed-in team's project -> { suggestions: [text] } */
   featureIdeas: (refresh = false) => request('GET', `/student/me/feature-suggestions${refresh ? '?refresh=true' : ''}`),
   register: (body) => request('POST', '/student/register', body),
   login: (phone) => request('POST', '/student/login', { phone }),
@@ -89,6 +89,9 @@ export const student = {
   updateReview: (key, body) => request('PATCH', `/student/me/reviews/${key}`, body),
   submitReview: (key) => request('POST', `/student/me/reviews/${key}/submit`),
   fileUrl: (key, slot) => `${BASE}/student/me/reviews/${key}/files/${slot}`,
+  /** After a modification was released: start another request. */
+  newModification: () => request('POST', '/student/me/modifications/new'),
+  historyFileUrl: (n, slot) => `${BASE}/student/me/modifications/${n}/files/${slot}`,
 }
 
 /** Counsellor area: sign-in, catalogue, teams and reviews. */
@@ -122,9 +125,15 @@ export const counsellor = {
   approve: (id, key, note) => request('POST', `/counsellor/teams/${id}/reviews/${key}/approve`, { note }),
   returnReview: (id, key, note) => request('POST', `/counsellor/teams/${id}/reviews/${key}/return`, { note }),
   reopen: (id, key) => request('POST', `/counsellor/teams/${id}/reviews/${key}/reopen`),
+  /** Generate again whatever an approved review is missing after a failure. */
+  retry: (id, key) => request('POST', `/counsellor/teams/${id}/reviews/${key}/retry`),
   fileUrl: (id, key, slot) => `${BASE}/counsellor/teams/${id}/files/${key}/${slot}`,
   preview: (id, key, slot) => request('GET', `/counsellor/teams/${id}/reviews/${key}/preview/${slot}`),
   paperUrl: (id, pid) => `${BASE}/counsellor/teams/${id}/papers/${pid}`,
+  /** Accept the team's modification request (the project can then be rebuilt for it). */
+  acceptModification: (id, note) => request('POST', `/counsellor/teams/${id}/modifications/accept`, { note }),
+  historyPreview: (id, n, slot) => request('GET', `/counsellor/teams/${id}/modifications/${n}/preview/${slot}`),
+  historyFileUrl: (id, n, slot) => `${BASE}/counsellor/teams/${id}/modifications/${n}/files/${slot}`,
 }
 
 /** Project builder (counsellors only). */

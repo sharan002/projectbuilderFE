@@ -2,13 +2,19 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { counsellor } from '../api.js'
 import { fmtDate } from '../lib/files.jsx'
-import { REVIEWS, STATUS_TEXT } from '../lib/reviews.js'
+import { MOD_KEY, REVIEWS, statusText } from '../lib/reviews.js'
 
 const FILTERS = [
   ['action', 'Waiting for you'],
   ['progress', 'In progress'],
+  ['mods', 'Modifications'],
   ['all', 'All teams'],
 ]
+
+// Done: the three reviews approved and no modification request open (Modifications are optional).
+const isDone = (t) => REVIEWS.every((r) => (r.key === MOD_KEY
+  ? ['open', 'approved'].includes(t.reviews[r.key].status) : t.reviews[r.key].status === 'approved'))
+const hasMods = (t) => (t.modifications?.count || 0) > 0
 
 export default function Teams() {
   const [teams, setTeams] = useState(null)
@@ -29,7 +35,7 @@ export default function Teams() {
   const needle = q.trim().toLowerCase()
   const waiting = teams.filter((t) => t.waiting.length)
   const shown = teams
-    .filter((t) => filter === 'all' || (filter === 'action' ? t.waiting.length : !REVIEWS.every((r) => t.reviews[r.key].status === 'approved')))
+    .filter((t) => filter === 'all' || (filter === 'action' ? t.waiting.length : filter === 'mods' ? hasMods(t) : !isDone(t)))
     .filter((t) => !needle || [t.title, t.domain, t.lead, t.phone, t.college].join(' ').toLowerCase().includes(needle))
 
   return (
@@ -44,7 +50,7 @@ export default function Teams() {
         <div className="seg" role="group" aria-label="Filter teams">
           {FILTERS.map(([k, label]) => (
             <button key={k} className={filter === k ? 'on' : ''} aria-pressed={filter === k} onClick={() => setFilter(k)}>
-              {label}{k === 'action' && waiting.length ? ` (${waiting.length})` : ''}
+              {label}{k === 'action' && waiting.length ? ` (${waiting.length})` : ''}{k === 'mods' ? ` (${teams.filter(hasMods).length})` : ''}
             </button>
           ))}
         </div>
@@ -52,7 +58,7 @@ export default function Teams() {
       </div>
 
       {shown.length === 0 ? (
-        <p className="muted empty">{filter === 'action' ? 'Nothing is waiting for you. Submitted reviews appear here.' : 'No teams match.'}</p>
+        <p className="muted empty">{filter === 'action' ? 'Nothing is waiting for you. Submitted reviews appear here.' : filter === 'mods' ? 'No team has asked for modifications yet.' : 'No teams match.'}</p>
       ) : (
         <div className="table-wrap card-table">
           <table>
@@ -66,7 +72,8 @@ export default function Teams() {
                     <Link to={`/counsellor/teams/${t.id}`} className="row-title">{t.title}</Link>
                     <small className="muted block">{[t.domain, t.own && 'own project', !t.confirmed && 'topic not confirmed'].filter(Boolean).join(' · ')}</small>
                   </td>
-                  <td>{t.lead}<small className="muted block">{t.members} {t.members === 1 ? 'member' : 'members'} · {t.college}</small></td>
+                  <td>{t.lead}<small className="muted block">{t.members} {t.members === 1 ? 'member' : 'members'} · {t.college}</small>
+                    {hasMods(t) && <small className="muted block">{t.modifications.count} modification {t.modifications.count === 1 ? 'request' : 'requests'}</small>}</td>
                   <td>
                     <div className="pills">
                       {REVIEWS.map((r, i) => {
@@ -74,8 +81,8 @@ export default function Teams() {
                         const busy = Object.values(st.jobs || {}).includes('running')
                         return (
                           <Link key={r.key} to={`/counsellor/teams/${t.id}/${r.key}`} className={`pill ${st.status}${busy ? ' busy' : ''}`}
-                            title={`${r.label}: ${STATUS_TEXT[st.status]}${busy ? ' (generating)' : ''}`}>
-                            {i}
+                            title={`${r.label}: ${statusText(r.key, st)}${busy ? ' (generating)' : ''}`}>
+                            {r.key === MOD_KEY ? 'M' : i}
                           </Link>
                         )
                       })}

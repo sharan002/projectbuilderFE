@@ -32,7 +32,7 @@ export function AuthShell({ children }) {
 }
 
 // ---- registration draft: kept in sessionStorage so refresh / back / forward keep the data ----
-// source: 'own' (Build your own project), 'ai' (an AI suggestion) or 'catalog' (a catalogue project).
+// source: 'own' (Build your own project), 'ai' (a suggested idea) or 'catalog' (a catalogue project).
 // Base paper files can't be stored, so they live in memory; paperNames remembers them to notice a reload.
 const emptyMember = { name: '', roll: '' }
 const blankDraft = {
@@ -50,7 +50,7 @@ const loadDraft = () => {
   }
 }
 
-// AI suggestions shown in this browser, with the end of their window (localStorage: the window is 4 hours).
+// Suggestions shown in this browser, with the end of their window (localStorage: the window is 4 hours).
 const SUGGEST = 'pr_suggest'
 const loadSuggest = () => {
   try {
@@ -69,18 +69,71 @@ const clearStored = () => {
 }
 
 // Suggestions for the degree, department and tech stack fields; students can type anything else.
-const DEGREES = ['B.E.', 'B.Tech', 'M.E.', 'M.Tech', 'B.Sc', 'M.Sc', 'BCA', 'MCA', 'MBA', 'Diploma']
-const DEPARTMENTS = [
+// The department list follows the degree: B.Sc / M.Sc show science subjects, BCA / MCA computer applications, and so on.
+const DEGREES = ['B.E.', 'B.Tech', 'M.E.', 'M.Tech', 'B.Sc', 'M.Sc', 'BCA', 'MCA', 'BBA', 'MBA', 'Diploma']
+const ENGINEERING = [
   'Computer Science and Engineering', 'Information Technology', 'Artificial Intelligence and Data Science',
-  'Electronics and Communication Engineering', 'Electrical and Electronics Engineering', 'Mechanical Engineering',
-  'Civil Engineering', 'Biomedical Engineering', 'Biotechnology', 'Chemical Engineering', 'Computer Applications',
+  'Artificial Intelligence and Machine Learning', 'Computer Science and Business Systems', 'Cyber Security',
+  'Internet of Things', 'Information Science and Engineering', 'Electronics and Communication Engineering',
+  'Electrical and Electronics Engineering', 'Electronics and Instrumentation Engineering', 'Mechanical Engineering',
+  'Mechatronics Engineering', 'Robotics and Automation', 'Civil Engineering', 'Biomedical Engineering', 'Biotechnology',
+  'Chemical Engineering', 'Aeronautical Engineering', 'Automobile Engineering', 'Agricultural Engineering', 'Food Technology',
 ]
+const SCIENCE_UG = [
+  'Computer Science', 'Information Technology', 'Computer Technology', 'Software Systems', 'Data Science',
+  'Artificial Intelligence and Machine Learning', 'Cyber Security', 'Computer Science with Data Analytics',
+  'Mathematics', 'Mathematics with Computer Applications', 'Statistics', 'Physics', 'Chemistry', 'Electronics',
+  'Biotechnology', 'Microbiology', 'Biochemistry', 'Bioinformatics', 'Botany', 'Zoology', 'Nutrition and Dietetics',
+  'Psychology', 'Visual Communication', 'Agriculture', 'Environmental Science', 'Forensic Science',
+]
+const SCIENCE_PG = [
+  'Computer Science', 'Software Engineering', 'Information Technology', 'Data Science', 'Artificial Intelligence and Machine Learning',
+  'Cyber Security', 'Mathematics', 'Applied Mathematics', 'Statistics', 'Physics', 'Chemistry', 'Electronics and Communication',
+  'Biotechnology', 'Microbiology', 'Biochemistry', 'Bioinformatics', 'Environmental Science', 'Nanoscience and Technology',
+  'Geoinformatics', 'Food Science and Nutrition',
+]
+const COMPUTER_APPS = [
+  'Computer Applications', 'Computer Applications (Data Science)', 'Computer Applications (Cloud Computing)',
+  'Computer Applications (Artificial Intelligence and Machine Learning)', 'Computer Applications (Cyber Security)',
+]
+const MANAGEMENT = [
+  'Business Analytics', 'Finance', 'Marketing', 'Human Resource Management', 'Operations Management',
+  'Information Systems', 'Logistics and Supply Chain Management', 'Hospital Administration',
+]
+const DIPLOMA = [
+  'Computer Engineering', 'Information Technology', 'Electronics and Communication Engineering',
+  'Electrical and Electronics Engineering', 'Mechanical Engineering', 'Civil Engineering', 'Automobile Engineering',
+]
+const DEPARTMENT_LISTS = { eng: ENGINEERING, sc: SCIENCE_UG, msc: SCIENCE_PG, ca: COMPUTER_APPS, mgmt: MANAGEMENT, dip: DIPLOMA }
+const ALL_DEPARTMENTS = [...new Set(Object.values(DEPARTMENT_LISTS).flat())]
+function degreeGroup(degree) {
+  const d = String(degree || '').toLowerCase().replace(/[^a-z]/g, '')
+  if (!d) return ''
+  if (/^(be|btech|me|mtech|bachelorofengineering|bacheloroftechnology|masterofengineering|masteroftechnology)/.test(d)) return 'eng'
+  if (/^(msc|masterofscience)/.test(d)) return 'msc'
+  if (/^(bsc|bachelorofscience)/.test(d)) return 'sc'
+  if (/^(bca|mca|bachelorofcomputerapplications|masterofcomputerapplications)/.test(d)) return 'ca'
+  if (/^(mba|bba|bms|masterofbusiness|bachelorofbusiness)/.test(d)) return 'mgmt'
+  if (/^(diploma|dip|polytechnic)/.test(d)) return 'dip'
+  return ''
+}
+/** Departments (or subjects) that fit the degree; every list when the degree is unknown. */
+export const departmentsFor = (degree) => DEPARTMENT_LISTS[degreeGroup(degree)] || ALL_DEPARTMENTS
+/** "Subject" for science degrees, "Specialisation" for computer applications and management, else "Department". */
+export const departmentLabel = (degree) => ({ sc: 'Subject', msc: 'Subject', ca: 'Specialisation', mgmt: 'Specialisation' }[degreeGroup(degree)] || 'Department')
+const departmentExample = (degree) => departmentsFor(degree)[0]
+/** A new degree: clear a department picked from another degree's list (a typed-in one is kept). */
+export function withDegree(p, degree) {
+  const dept = (p.department || '').trim()
+  const fits = !dept || !ALL_DEPARTMENTS.includes(dept) || departmentsFor(degree).includes(dept)
+  return { ...p, degree, department: fits ? p.department : '' }
+}
 const STACKS = ['FastAPI', 'Django', 'Flask', 'Node.js', 'Express', 'Spring Boot', 'React', 'Angular', 'Flutter',
   'React Native', 'MongoDB', 'MySQL', 'PostgreSQL', 'TensorFlow', 'PyTorch']
-function FieldLists() {
+function FieldLists({ degree }) {
   return <>
     <datalist id="dl-degrees">{DEGREES.map((d) => <option key={d} value={d} />)}</datalist>
-    <datalist id="dl-departments">{DEPARTMENTS.map((d) => <option key={d} value={d} />)}</datalist>
+    <datalist id="dl-departments">{departmentsFor(degree).map((d) => <option key={d} value={d} />)}</datalist>
   </>
 }
 
@@ -143,7 +196,7 @@ export default function Register({ onRegistered }) {
             projectPath={projectPath} onRegistered={onRegistered} />} />
           <Route path="*" element={<Navigate to="/register" replace />} />
         </Routes>
-        <FieldLists />
+        <FieldLists degree={f.degree} />
       </div>
     </div>
   )
@@ -166,7 +219,7 @@ function StartPage() {
       <Link to="/register/suggested" className="domain start-card">
         <DomainIcon domain="Artificial Intelligence" />
         <h3>Suggested projects</h3>
-        <p>Not sure what to build? Get project ideas suggested by AI for your degree, department and field of interest, and choose one.</p>
+        <p>Not sure what to build? Get project ideas suggested for your degree, department and field of interest, and choose one.</p>
         <span className="meta">See suggestions<Icon name="arrowRight" size={16} /></span>
       </Link>
     </div>
@@ -346,7 +399,7 @@ function SuggestedPage({ catalog, f, setF }) {
     e?.preventDefault()
     const degree = f.degree.trim(), department = f.department.trim(), domain = s.field.trim()
     if (!degree) return setErr('Type your degree, for example B.E.')
-    if (department.length < 2) return setErr('Type your department, for example Computer Science and Engineering.')
+    if (department.length < 2) return setErr(`Type your ${departmentLabel(degree).toLowerCase()}, for example ${departmentExample(degree)}.`)
     setErr('')
     setBusy(true)
     try {
@@ -373,20 +426,20 @@ function SuggestedPage({ catalog, f, setF }) {
     <Link to="/register" className="back"><Icon name="arrowLeft" size={16} />Back</Link>
     <div className="head">
       <h1>Suggested projects</h1>
-      <p>Tell us what you study and get project ideas suggested by AI, each with a short introduction. Choose one to continue.</p>
+      <p>Tell us what you study and get project ideas suggested for you, each with a short introduction. Choose one to continue.</p>
     </div>
 
-    <section className="ideas suggest" aria-label="AI project suggestions">
+    <section className="ideas suggest" aria-label="Project suggestions">
       <form className="ideas-form suggest-form" onSubmit={ask}>
         <div>
           <label htmlFor="sg-degree">Degree</label>
           <input id="sg-degree" required list="dl-degrees" maxLength={80} value={f.degree} placeholder="e.g. B.E."
-            onChange={setDraft('degree')} />
+            onChange={(e) => { const v = e.target.value; setF((p) => withDegree(p, v)) }} />
         </div>
         <div>
-          <label htmlFor="sg-dept">Department</label>
+          <label htmlFor="sg-dept">{departmentLabel(f.degree)}</label>
           <input id="sg-dept" required minLength={2} list="dl-departments" maxLength={200} value={f.department}
-            placeholder="e.g. Computer Science and Engineering" onChange={setDraft('department')} />
+            placeholder={`e.g. ${departmentExample(f.degree)}`} onChange={setDraft('department')} />
         </div>
         <div>
           <label htmlFor="sg-field">Field of interest <span className="opt">Optional</span></label>
@@ -395,7 +448,7 @@ function SuggestedPage({ catalog, f, setF }) {
           <datalist id="sg-fields">{(catalog || []).map((g) => <option key={g.domain} value={g.domain} />)}</datalist>
         </div>
         <button className="btn primary" disabled={busy || exhausted}>
-          <Icon name={stale ? 'refresh' : 'sparkle'} size={16} />{label}
+          <Icon name={stale ? 'refresh' : 'list'} size={16} />{label}
         </button>
       </form>
       <p className="muted ideas-hint">
@@ -436,7 +489,7 @@ function SuggestedPage({ catalog, f, setF }) {
             <span className="muted">{used} of {limit} suggestions seen.</span>
           </>
         )}
-        {s.ideas.length > 0 && <span className="muted">Ideas are AI-generated. Check the topic with your guide before you confirm it.</span>}
+        {s.ideas.length > 0 && <span className="muted">Check the topic with your guide before you confirm it.</span>}
       </div>
     </section>
 
@@ -583,9 +636,9 @@ function DetailsPage({ f, setF, papers, projectPath, onRegistered }) {
                 <input id="reg-college" required minLength={2} value={f.college} onChange={(e) => set('college', e.target.value)} /></div>
               <div className="pair2">
                 <div><label htmlFor="reg-degree">Degree</label>
-                  <input id="reg-degree" list="dl-degrees" maxLength={80} value={f.degree} placeholder="e.g. B.E." onChange={(e) => set('degree', e.target.value)} /></div>
-                <div><label htmlFor="reg-dept">Department</label>
-                  <input id="reg-dept" list="dl-departments" maxLength={200} value={f.department} placeholder="e.g. Computer Science and Engineering" onChange={(e) => set('department', e.target.value)} /></div>
+                  <input id="reg-degree" list="dl-degrees" maxLength={80} value={f.degree} placeholder="e.g. B.E." onChange={(e) => { const v = e.target.value; setF((p) => withDegree(p, v)) }} /></div>
+                <div><label htmlFor="reg-dept">{departmentLabel(f.degree)}</label>
+                  <input id="reg-dept" list="dl-departments" maxLength={200} value={f.department} placeholder={`e.g. ${departmentExample(f.degree)}`} onChange={(e) => set('department', e.target.value)} /></div>
               </div>
               <div><label htmlFor="reg-guide">Project guide</label>
                 <input id="reg-guide" value={f.guide} placeholder="e.g. Dr. R. Kumar" onChange={(e) => set('guide', e.target.value)} /></div>
@@ -638,7 +691,7 @@ function DetailsPage({ f, setF, papers, projectPath, onRegistered }) {
         <div>
           <span className="lbl">{{
             own: 'Your own project',
-            ai: [f.domain, 'AI-suggested project'].filter(Boolean).join(' · '),
+            ai: [f.domain, 'Suggested project'].filter(Boolean).join(' · '),
           }[f.source] || f.domain}</span>
           <h3>{f.title}</h3>
           <p>{f.description}</p>

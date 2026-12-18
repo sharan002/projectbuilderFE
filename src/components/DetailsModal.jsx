@@ -33,7 +33,7 @@ export default function DetailsModal({ project, onClose, onSaved }) {
       <form className="card form modal" onMouseDown={(e) => e.stopPropagation()} onSubmit={save}>
         <h2>Project details</h2>
         <p className="muted small">
-          These details are given to the AI on every future change. Editing them does not change the code by itself —
+          These details are used for every future change. Editing them does not change the code by itself —
           send a change request to apply new requirements.
         </p>
         <div className="row2">
@@ -71,9 +71,9 @@ export default function DetailsModal({ project, onClose, onSaved }) {
           </div>
         )}
         <label>
-          AI architecture notes{' '}
+          Architecture notes{' '}
           <span className="muted small">
-            (written by the AI after each run so later changes start without re-reading the project; correct them if
+            (updated after each run so later changes start without re-reading the project; correct them if
             needed)
           </span>
           <textarea rows={6} value={form.agent_notes} onChange={set('agent_notes')} placeholder="Created after the first build." />
