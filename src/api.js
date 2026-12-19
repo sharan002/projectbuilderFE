@@ -91,6 +91,8 @@ export const student = {
   fileUrl: (key, slot) => `${BASE}/student/me/reviews/${key}/files/${slot}`,
   /** After a modification was released: start another request. */
   newModification: () => request('POST', '/student/me/modifications/new'),
+  /** Project assistant: messages = [{ role: 'user' | 'assistant', content }] ending with the question -> { reply } */
+  askAssistant: (messages) => request('POST', '/student/me/assistant', { messages }),
   historyFileUrl: (n, slot) => `${BASE}/student/me/modifications/${n}/files/${slot}`,
 }
 

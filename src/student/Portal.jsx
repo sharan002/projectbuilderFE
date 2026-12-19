@@ -8,6 +8,7 @@ import { MOD_KEY, OUTPUT_LABEL, REVIEW, STATUS_TEXT, modShort, modStatus } from 
 const WHAT = { ppt: 'presentation', report: 'report', zip: 'project' }
 const listWhat = (ws) => ws.map((w) => WHAT[w]).join(', ').replace(/, ([^,]*)$/, ' and $1')
 import FeaturesEditor from './FeaturesEditor.jsx'
+import Assistant from './Assistant.jsx'
 
 const navCls = (extra) => ({ isActive }) => `nav${isActive ? ' active' : ''}${extra ? ' ' + extra : ''}`
 
@@ -140,6 +141,7 @@ export default function Portal({ team, setTeam, onLogout }) {
           <Route path="*" element={<Navigate to="/portal/project" replace />} />
         </Routes>
       </main>
+      <Assistant team={team} />
     </div>
   )
 }
